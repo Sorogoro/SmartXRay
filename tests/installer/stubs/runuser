@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Test stub for runuser: drops the -u USER -- prefix and executes the command
+# with the sandbox environment (no real user switch in tests).
+set -u
+STATE="${SXR_TEST_STATE:-/tmp}"
+if [[ "${1:-}" == "-u" ]]; then shift 2; fi
+if [[ "${1:-}" == "--" ]]; then shift; fi
+printf '%s\n' "$*" >>"$STATE/runuser.log" 2>/dev/null || true
+exec "$@"

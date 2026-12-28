@@ -2,12 +2,20 @@
   {
     "guid": "1ab62c65-6afb-488d-b0ba-72bba8a91f90",
     "name": "Smart X-Ray",
-    "description": "Lokale Szenen- und Gesichtserkennung für Filme und Serienfolgen in Jellyfin. Zeigt Besetzung, Stimmen und geschätzte Auftritte im Webplayer.",
-    "overview": "Lokale Szenen- und Gesichtserkennung für Filme und Serienfolgen in Jellyfin 12.4.",
+    "description": "Lokale Szenen- und Gesichtserkennung für Filme und Serienfolgen in Jellyfin. Zeigt Besetzung, Stimmen und geschätzte Auftritte im Webplayer; optionale TMDB-Anreicherung für Besetzung und Porträts (nur Anzeige).",
+    "overview": "Lokale Szenen- und Gesichtserkennung für Jellyfin 12.4 mit optionaler TMDB-Anzeige-Anreicherung.",
     "owner": "Sorogoro",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/logo.png",
     "versions": [
+      {
+        "version": "0.3.0.0",
+        "changelog": "Automatisches X-Ray-Panel beim Hovern über den Video-Player; optionale TMDB-Anreicherung für Besetzung, Rollen und Porträts (nur Anzeige, nicht Teil der Gesichtserkennung); Ein-Kommando-Installer für native Ubuntu-Server mit Einrichtung der Gesichtserkennung. Szenengenauigkeit weiterhin über lokale Gesichtserkennung oder importierte Zeitachsen, kein Bibliotheksscan.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.3.0.0.zip",
+        "checksum": "033890fc0528953462a9e6c77130fa2c",
+        "timestamp": "2026-12-28T02:01:08Z"
+      },
       {
         "version": "0.2.0.0",
         "changelog": "Erste Repository-Version: lokale Gesichtserkennung für Filme und Serienfolgen ohne Szenendaten, Trickplay-Vorrang, optionaler FFmpeg-Fallback, On-Demand-Analyse und Rechteprüfung.",

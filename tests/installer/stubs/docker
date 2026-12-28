@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Test stub for docker: prints a running Jellyfin container when the sandbox
+# marker $SXR_TEST_STATE/docker-running exists.
+set -u
+STATE="${SXR_TEST_STATE:-/tmp}"
+if [[ "${1:-}" == "ps" ]]; then
+  if [[ -f "$STATE/docker-running" ]]; then
+    printf 'jellyfin\tjellyfin/jellyfin:12.4\n'
+  fi
+  exit 0
+fi
+exit 0

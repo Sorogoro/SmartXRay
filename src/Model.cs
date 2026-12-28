@@ -7,7 +7,7 @@ using SmartXRay.Analysis;
 namespace SmartXRay;
 
 public sealed record Media(string Id, string Fingerprint, long DurationMs, string[] Identities,
-    long Size, DateTime ModifiedUtc, string LibraryId, Credit[] Cast);
+    long Size, DateTime ModifiedUtc, string LibraryId, Credit[] Cast, string? TmdbKey = null);
 public sealed record Voice(string Language, string Name, [property:JsonRequired] bool Original, string Source);
 public sealed record Credit(string Key, string Name, string? Role = null, Voice[]? Voices = null,
     string? ImageId = null, bool CharacterImage = false);
@@ -21,7 +21,7 @@ public sealed record Entry(string Key, string Name, string? Role, string? Origin
     string? ImageId, string? CharacterImageId, string Source, double? Confidence,
     string? OriginalSource, string? DubSource);
 public sealed record Result(string ItemId, bool InScene, long StartMs, long EndMs, string Language,
-    string Edition, Entry[] Entries);
+    string Edition, Entry[] Entries, bool Tmdb = false);
 
 public static class Languages
 {

@@ -37,7 +37,12 @@ export async function verifyWeb({base,home,item,info,pw}) {
         await page.click('.btnPlay:visible');
         await page.waitForSelector('.videoPlayerContainer video');
         await page.mouse.move(350,550);
+        // Moving over the player must open the panel without a click and without moving focus into it.
+        await page.waitForSelector('#sxr-panel:not([hidden])');
+        assert.equal(await page.getAttribute('.sxr-toggle','aria-expanded'),'true');
+        assert.equal(await page.evaluate(()=>document.querySelector('#sxr-panel').contains(document.activeElement)),false);
         await page.click('.sxr-toggle:visible');
+        assert.equal(await page.getAttribute('.sxr-toggle','aria-expanded'),'true');
         await page.waitForSelector('#sxr-panel li');
         for (const [t,text,shot] of [[2,'Lea Winter','player'],[8,'Allgemeine Besetzung','gap']]) {
             await page.evaluate(seconds=>{

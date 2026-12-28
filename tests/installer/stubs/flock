@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test stub for flock: the sandbox tests run one installer at a time, so
+# acquiring the lock always succeeds. The installer still checks for the tool.
+exit 0

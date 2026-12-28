@@ -18,7 +18,7 @@ public sealed partial class Store : IDisposable
     private SqliteTransaction? _tx;
     private readonly object _gate = new();
     private readonly MemoryCache _views = new(new MemoryCacheOptions { SizeLimit = 32 * 1024 * 1024 });
-    private long _hits, _misses;
+    private long _hits, _misses, _viewVersion;
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     public Store(string file)
@@ -49,6 +49,7 @@ public sealed partial class Store : IDisposable
             CREATE INDEX IF NOT EXISTS by_due ON jobs(due);
             """);
         InitFaces();
+        InitTmdb();
     }
 
     private SqliteCommand Command(string sql, params object?[] values)
@@ -74,7 +75,7 @@ public sealed partial class Store : IDisposable
 
     private static string Encode<T>(T value) => JsonSerializer.Serialize(value, Importer.Json);
     private static T? Decode<T>(string? value) => value == null ? default : JsonSerializer.Deserialize<T>(value, Importer.Json);
-    private static string Key(Media m) => m.Id + ":" + m.Fingerprint;
+    private string Key(Media m) => m.Id + ":" + m.Fingerprint + ":" + (m.TmdbKey ?? "") + ":" + _viewVersion;
 
     public void Observe(Media m, bool played, bool queue)
     {
@@ -84,7 +85,7 @@ public sealed partial class Store : IDisposable
             var previous = Scalar("SELECT fingerprint FROM media WHERE id=@p0", m.Id);
             if (previous != null && previous != m.Fingerprint)
             {
-                _views.Remove(m.Id + ":" + previous);
+                _viewVersion++;
                 Exec("DELETE FROM media WHERE id=@p0", m.Id);
             }
             var cast = Encode(m.Cast);
@@ -180,10 +181,11 @@ public sealed partial class Store : IDisposable
             var doc = Decode<Timeline>(Scalar("SELECT doc FROM timelines WHERE id=@p0", m.Id));
             var estimates = doc is not { Scenes.Length: > 0 } ? FaceEstimates(m,doc) : null;
             var changes = new List<ChangeVoice>();
-            using var c = Command("SELECT role,lang,name,original FROM voices WHERE id=@p0", m.Id);
-            using var r = c.ExecuteReader();
-            while (r.Read()) changes.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
-            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null);
+            using (var c = Command("SELECT role,lang,name,original FROM voices WHERE id=@p0", m.Id))
+            using (var r = c.ExecuteReader())
+                while (r.Read()) changes.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
+            var tmdb = TmdbCreditsLocked(m.TmdbKey);
+            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null, tmdb);
             _views.Set(Key(m), view, new MemoryCacheEntryOptions { Size = view.Weight, SlidingExpiration = TimeSpan.FromMinutes(15) });
             return view;
         }

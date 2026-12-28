@@ -64,6 +64,10 @@
     const normalize = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k[0].toLowerCase() + k.slice(1), v]));
     const includes = (data, pos) => data && data.startMs <= pos && pos < data.endMs;
     let active, displayed, refreshAt = 0, busy = false, timer, observer;
+    // Hover state: the panel opens on pointer movement, stays open over player or panel and closes after a short delay.
+    // An explicit click pins it; closing it explicitly blocks only the rest of the current hover.
+    const HOVER_CLOSE_MS = 400;
+    let hovering = false, hoverBlocked = false, pinned = false, hoverFor, closeTimer, lastTouch = -1e9;
     const images = new Set();
 
     function clear() {
@@ -81,7 +85,23 @@
         panel.append(element('p', 'sxr-note', text));
     }
 
+    function clearClose() {
+        if (closeTimer === undefined) return;
+        clearTimeout(closeTimer);
+        closeTimer = undefined;
+    }
+
+    function resetHover() {
+        clearClose();
+        hovering = false;
+        hoverBlocked = false;
+        pinned = false;
+        hoverFor = undefined;
+    }
+
     function hide() {
+        clearClose();
+        pinned = false;
         panel.hidden = true;
         toggle.setAttribute('aria-expanded', 'false');
         active = undefined;
@@ -89,8 +109,32 @@
     }
 
     function dismiss() {
+        // Stay closed until the pointer has left player and panel; the next hover or a click opens again.
+        const inside = hovering;
         hide();
+        hoverBlocked = inside;
         toggle.focus({ preventScroll: true });
+    }
+
+    function reveal(focusClose) {
+        clearClose();
+        panel.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        update();
+        if (focusClose) close.focus({ preventScroll: true });
+    }
+
+    function adopt(ctx) {
+        // A rebuilt player starts with fresh hover state. Only an explicitly pinned panel survives it.
+        if (hoverFor && hoverFor.page === ctx.page && hoverFor.video === ctx.video) return;
+        const keep = pinned && !panel.hidden;
+        hovering = false;
+        hoverBlocked = false;
+        hoverFor = { page: ctx.page, video: ctx.video };
+        if (keep) return;
+        pinned = false;
+        if (!panel.hidden) hide();
+        else clearClose();
     }
 
     function time(ms) {
@@ -126,7 +170,8 @@
         photo.loading = 'lazy';
         photo.onerror = () => photo.remove();
         try {
-            if (id === 'local' && isId(itemId) && /^[a-zA-Z0-9_-]{1,80}$/.test(entry.key)) {
+            // Local character portraits and TMDB display portraits share this authenticated route; the server decides what it serves.
+            if ((id === 'local' || id === 'tmdb') && isId(itemId) && /^[a-zA-Z0-9_-]{1,80}$/.test(entry.key)) {
                 const key = encodeURIComponent(entry.key);
                 const url = api.getUrl('SmartXRay/Items/' + itemId + '/Characters/' + key + '/Image');
                 const response = await api.ajax({ type: 'GET', url });
@@ -203,6 +248,9 @@
                 observer.observe(face);
             } else void portrait(face, entry, data.itemId, api);
         }
+        if (data.tmdb === true) {
+            panel.append(element('p', 'sxr-note', 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.'));
+        }
     }
 
     async function load(ctx, ms) {
@@ -253,11 +301,13 @@
         const ctx = current();
         if (!ctx) {
             if (!panel.hidden) hide();
+            resetHover();
             panel.remove();
             toggle.remove();
             timer = setTimeout(update, 1600);
             return;
         }
+        adopt(ctx);
         if (toggle.parentElement !== ctx.settings.parentElement) ctx.settings.before(toggle);
         if (panel.parentElement !== ctx.page) ctx.page.append(panel);
         timer = setTimeout(update, panel.hidden ? 1000 : 240);
@@ -278,15 +328,91 @@
         void load(active, ms);
     }
 
+    function hoverEvent(event) {
+        // Only a hovering mouse counts. Touch (and pen contact) stays on the click path.
+        if (event.pointerType && event.pointerType !== 'mouse') return false;
+        if (event.sourceCapabilities?.firesTouchEvents) return false;
+        return Boolean(event.pointerType) || performance.now() - lastTouch > 1000;
+    }
+
+    function hoverTarget(target) {
+        const node = target?.closest ? target : target?.parentElement;
+        if (!node || typeof node.closest !== 'function') return false;
+        return panel.contains(node) || toggle.contains(node) ||
+            // Video container and OSD page hold the picture and controls; Jellyfin puts the title/back bar in .osdHeader.
+            Boolean(node.closest('.videoPlayerContainer, #videoOsdPage, .osdHeader'));
+    }
+
+    function openHover() {
+        if (!panel.hidden || hoverBlocked || pinned) return;
+        if (!panel.isConnected || !toggle.isConnected || !current()) return;
+        reveal(false);
+    }
+
+    function scheduleClose() {
+        clearClose();
+        if (pinned || panel.hidden) return;
+        closeTimer = setTimeout(() => {
+            closeTimer = undefined;
+            if (hovering || pinned || panel.hidden) return;
+            hide();
+        }, HOVER_CLOSE_MS);
+    }
+
+    function leaveHover() {
+        hovering = false;
+        hoverBlocked = false;
+        scheduleClose();
+    }
+
+    function onHoverMove(event) {
+        if (!hoverEvent(event)) return;
+        if (!hoverTarget(event.target)) {
+            if (!hovering && panel.hidden) return;
+            hovering = false;
+            hoverBlocked = false;
+            scheduleClose();
+            return;
+        }
+        hovering = true;
+        clearClose();
+        if (panel.hidden) openHover();
+    }
+
+    function onHoverOut(event) {
+        // relatedTarget is null only when the pointer leaves the document, not when it moves to the panel.
+        if (!hoverEvent(event) || event.relatedTarget) return;
+        leaveHover();
+    }
+
     toggle.addEventListener('click', () => {
-        if (!panel.hidden) return hide();
-        panel.hidden = false;
-        toggle.setAttribute('aria-expanded', 'true');
-        update();
-        close.focus({ preventScroll: true });
+        clearClose();
+        if (!panel.hidden) {
+            // A click on a panel that only appeared on hover pins it; the next click closes it again.
+            if (!pinned) {
+                pinned = true;
+                return;
+            }
+            const inside = hovering;
+            hide();
+            hoverBlocked = inside;
+            return;
+        }
+        hoverBlocked = false;
+        pinned = true;
+        reveal(true);
     });
     close.addEventListener('click', dismiss);
     for (const name of ['pointerdown', 'click', 'dblclick']) panel.addEventListener(name, e => e.stopPropagation());
+    const hoverMove = window.PointerEvent ? 'pointermove' : 'mousemove';
+    const hoverOut = window.PointerEvent ? 'pointerout' : 'mouseout';
+    document.addEventListener(hoverMove, onHoverMove, { passive: true });
+    document.addEventListener(hoverOut, onHoverOut, { passive: true });
+    document.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'touch') lastTouch = performance.now();
+    }, { capture: true, passive: true });
+    document.addEventListener('touchstart', () => { lastTouch = performance.now(); }, { capture: true, passive: true });
+    window.addEventListener('blur', leaveHover);
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || panel.hidden) return;
         e.stopPropagation();

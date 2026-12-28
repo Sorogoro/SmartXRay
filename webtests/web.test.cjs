@@ -4,10 +4,44 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { setTimeout: sleep } = require('node:timers/promises');
 const read = file => readFileSync(join(__dirname, '../src/Web', file), 'utf8');
 const item = '1234567890abcdef0123456789abcdef';
 const other = '76543210-ffff-eeee-aaaa-111111111111';
 const flush = () => new Promise(resolve => setImmediate(resolve));
+// The panel closes 400 ms after the pointer leaves player and panel; real timers keep the DOM behaviour honest.
+const AFTER_CLOSE = 650;
+
+function pointer(window, type, target, { pointerType, relatedTarget = null } = {}) {
+    const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, relatedTarget });
+    if (pointerType) Object.defineProperty(event, 'pointerType', { value: pointerType });
+    target.dispatchEvent(event);
+    return event;
+}
+
+function hover(window, target) {
+    return pointer(window, window.PointerEvent ? 'pointermove' : 'mousemove', target);
+}
+
+function leaveWindow(window, target = window.document.body) {
+    return pointer(window, window.PointerEvent ? 'pointerout' : 'mouseout', target, { relatedTarget: null });
+}
+
+// Replaces page and video the way Jellyfin does when the player is rebuilt for another item.
+function rebuildPlayer(window, document, itemId) {
+    document.querySelector('.videoPlayerContainer')?.remove();
+    document.getElementById('videoOsdPage')?.remove();
+    const page = document.createElement('div');
+    page.id = 'videoOsdPage';
+    page.innerHTML = '<button class="btnUserRating"></button><button class="btnVideoOsdSettings"></button>';
+    page.querySelector('.btnUserRating').dataset.id = itemId;
+    const container = document.createElement('div');
+    container.className = 'videoPlayerContainer';
+    const video = document.createElement('video');
+    container.append(video);
+    document.body.append(page, container);
+    return { page, video };
+}
 
 function setup(t, html) {
     const { window } = new JSDOM(html, {
@@ -27,7 +61,7 @@ function setup(t, html) {
     return { window, api, calls, document: window.document };
 }
 
-function player(t) {
+function player(t, { pointerEvents = false } = {}) {
     // Optionally exercise a local upstream checkout instead of the tiny mock controls.
     const controls = process.env.JELLYFIN_VIDEO_HTML ? readFileSync(process.env.JELLYFIN_VIDEO_HTML, 'utf8') :
         '<div id="videoOsdPage"><button class="btnUserRating"></button><button class="btnVideoOsdSettings"></button></div>';
@@ -38,6 +72,7 @@ function player(t) {
     api.result = { ItemId: item, InScene: false, StartMs: 0, EndMs: 5000, Language: 'de',
         Entries: [{ Name: 'A <script>unsafe</script>', Role: 'Ada', ImageId: 'https://invalid/image.png',
             OriginalVoice: 'Pia', DubVoice: 'Alex' }] };
+    if (pointerEvents) window.PointerEvent = window.MouseEvent;
     window.eval(read('player.js'));
     return { ...ctx, panel: document.querySelector('#sxr-panel'), button: document.querySelector('.sxr-toggle'), video };
 }
@@ -144,6 +179,278 @@ test('A user change clears details, and removing the active page removes control
     video.dispatchEvent(new window.Event('ended'));
     assert.equal(button.isConnected, false);
     assert.equal(panel.isConnected, false);
+});
+
+test('Moving the pointer over the player opens the panel without a click, loads data and keeps focus where it was', async t => {
+    const { window, document, calls, panel, video, button } = player(t);
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(document.activeElement, document.body);
+    assert.deepEqual(calls, []);
+    hover(window, video);
+    assert.equal(panel.hidden, false, 'the panel opens with the pointer move itself');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.equal(document.activeElement, document.body, 'hover opening must not steal focus');
+    await flush();
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
+    assert.match(panel.textContent, /Allgemeine Besetzung/);
+    assert.match(panel.textContent, /Pia/);
+    hover(window, document.body);
+    await sleep(150);
+    assert.equal(panel.hidden, false, 'leaving closes after a short delay, not immediately');
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(calls.length, 1, 'no further position requests after the panel closed');
+});
+
+test('Moving into the panel keeps it open; leaving both closes after the delay and a quick return cancels it', async t => {
+    const { window, document, panel, video, button } = player(t);
+    const header = document.createElement('div');
+    header.className = 'skinHeader osdHeader';
+    header.innerHTML = '<button class="headerBackButton">Zurück</button>';
+    document.body.append(header);
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false);
+    hover(window, panel.querySelector('h2'));
+    await sleep(550);
+    assert.equal(panel.hidden, false, 'moving from the player into the panel must not schedule a close');
+    hover(window, panel);
+    await sleep(550);
+    assert.equal(panel.hidden, false);
+    hover(window, header.querySelector('.headerBackButton'));
+    await sleep(550);
+    assert.equal(panel.hidden, false, 'the player title bar (.osdHeader) counts as part of the player');
+    hover(window, document.body);
+    await sleep(150);
+    assert.equal(panel.hidden, false);
+    hover(window, video);
+    await sleep(550);
+    assert.equal(panel.hidden, false, 'returning to the player before the delay elapses cancels the close');
+    hover(window, document.body);
+    await sleep(150);
+    assert.equal(panel.hidden, false);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false);
+    leaveWindow(window);
+    await sleep(150);
+    assert.equal(panel.hidden, false);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, true, 'leaving the whole window counts as leaving player and panel');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+});
+
+test('A click pins a panel that opened on hover; a second click closes it without reopening in the same hover', async t => {
+    const { window, document, calls, panel, video, button } = player(t);
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false);
+    button.click();
+    assert.equal(panel.hidden, false, 'clicking while the hover preview is open pins it');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    hover(window, document.body);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, false, 'a pinned panel stays open after the pointer leaves');
+    hover(window, video);
+    await sleep(100);
+    assert.equal(panel.hidden, false);
+    button.click();
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    const before = calls.length;
+    hover(window, video);
+    await sleep(500);
+    assert.equal(panel.hidden, true, 'closing via the button suppresses the rest of the current hover');
+    assert.equal(calls.length, before, 'no position request while the closed panel is suppressed');
+    hover(window, document.body);
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false, 'a new hover opens the panel again');
+    button.click();
+    hover(window, document.body);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, false);
+    assert.match(panel.textContent, /Pia/, 'pinning keeps the loaded cast');
+});
+
+test('X and Escape close the panel and block reopening until the pointer has left; the button still opens explicitly', async t => {
+    const { window, document, calls, panel, video, button } = player(t);
+    hover(window, video);
+    await flush();
+    assert.match(panel.textContent, /Pia/);
+    const closeButton = panel.querySelector('.sxr-close');
+    assert.equal(closeButton.getAttribute('aria-label'), 'X-Ray schließen');
+    const before = calls.length;
+    closeButton.click();
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(document.activeElement, button, 'explicit closing keeps its focus handoff to the X-Ray button');
+    hover(window, video);
+    await sleep(120);
+    assert.equal(panel.hidden, true, 'X must not be undone by the next pointer move');
+    assert.equal(calls.length, before);
+    hover(window, document.body);
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false, 'leaving and re-entering opens the panel again');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(document.activeElement, button);
+    hover(window, video);
+    await sleep(120);
+    assert.equal(panel.hidden, true, 'Escape must not be undone by the next pointer move either');
+    button.click();
+    await flush();
+    assert.equal(panel.hidden, false, 'the X-Ray button opens the panel explicitly during the same hover');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.match(panel.textContent, /Pia/);
+});
+
+test('Touch does not open the panel by hover, while tapping the X-Ray button still opens and toggles it', async t => {
+    const { window, document, calls, panel, video, button } = player(t);
+    document.body.dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+    hover(window, video);
+    assert.equal(panel.hidden, true, 'a touch must not be mistaken for a hovering mouse');
+    assert.deepEqual(calls, []);
+    button.click();
+    assert.equal(document.activeElement, panel.querySelector('.sxr-close'), 'the click path keeps its focus handoff');
+    await flush();
+    assert.equal(panel.hidden, false);
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.match(panel.textContent, /Pia/);
+    button.click();
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+});
+
+test('With pointer events, touch and pen movement are ignored and only a hovering mouse opens the panel', async t => {
+    const { window, document, calls, panel, video, button } = player(t, { pointerEvents: true });
+    pointer(window, 'pointermove', video, { pointerType: 'touch' });
+    pointer(window, 'pointermove', video, { pointerType: 'pen' });
+    assert.equal(panel.hidden, true);
+    assert.deepEqual(calls, []);
+    pointer(window, 'pointermove', video, { pointerType: 'mouse' });
+    assert.equal(panel.hidden, false);
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    await flush();
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
+    pointer(window, 'pointerout', video, { pointerType: 'mouse', relatedTarget: null });
+    await sleep(150);
+    assert.equal(panel.hidden, false);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, true);
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+});
+
+test('A rebuilt player gets fresh hover state, reattaches the controls and opens for the new title', async t => {
+    const { window, document, api, calls, panel, video, button } = player(t);
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false);
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    hover(window, video);
+    assert.equal(panel.hidden, true, 'the closed panel stays suppressed during the old hover');
+    const next = rebuildPlayer(window, document, other);
+    api.result = { ...api.result, ItemId: other };
+    next.video.dispatchEvent(new window.Event('loadedmetadata'));
+    assert.equal(panel.hidden, true, 'a transient panel from the old player does not stay open on the new one');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    assert.equal(toggleHost(next.page), button.parentElement, 'the X-Ray button follows the new settings button');
+    assert.equal(panel.parentElement, next.page);
+    hover(window, next.video);
+    await flush();
+    assert.equal(panel.hidden, false, 'the dismissal from the old player does not block the new player');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.match(calls.at(-1), new RegExp('/media/SmartXRay/Items/' + other + '\\?positionMs=0$'));
+    assert.match(panel.textContent, /Pia/);
+});
+
+test('A pinned panel survives a player rebuild and loads the new title', async t => {
+    const { window, document, api, calls, panel, video, button } = player(t);
+    hover(window, video);
+    await flush();
+    button.click();
+    assert.equal(panel.hidden, false);
+    const next = rebuildPlayer(window, document, other);
+    api.result = { ...api.result, ItemId: other, Entries: [{ Name: 'Neue Besetzung', Role: 'Neu' }] };
+    next.video.dispatchEvent(new window.Event('loadedmetadata'));
+    await flush();
+    assert.equal(panel.hidden, false, 'a pinned panel stays open across the rebuild');
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.equal(panel.parentElement, next.page);
+    assert.match(calls.at(-1), new RegExp('/media/SmartXRay/Items/' + other + '\\?positionMs=0$'));
+    assert.match(panel.textContent, /Neue Besetzung/);
+    hover(window, document.body);
+    await sleep(AFTER_CLOSE);
+    assert.equal(panel.hidden, false, 'the rebuilt panel remains pinned');
+});
+
+function toggleHost(page) {
+    return page.querySelector('.btnVideoOsdSettings').parentElement;
+}
+
+test('TMDB extras load portraits through the character image route, keep existing portrait paths and show attribution', async t => {
+    const { window, api, calls, panel, button } = player(t);
+    window.URL.createObjectURL = () => 'blob:local';
+    api.result = { ItemId: item, InScene: false, StartMs: 0, EndMs: 9000, Language: 'de', Tmdb: true,
+        Entries: [
+            { Name: 'Lokale Person', Key: 'jf-local', CharacterImageId: 'local' },
+            { Name: 'TMDB Person', Key: 'tm-12345-a1b2c3d4', Role: 'Gast', CharacterImageId: 'tmdb' },
+            { Name: 'Jellyfin Porträt', Key: 'jf-other', ImageId: item },
+            { Name: 'Ohne Bild', Key: 'jf-none' }
+        ] };
+    button.click();
+    await flush();
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
+    assert.equal(calls[1].type, 'GET');
+    assert.equal(calls[1].url, '/media/SmartXRay/Items/' + item + '/Characters/jf-local/Image');
+    assert.equal(calls[2].type, 'GET');
+    assert.equal(calls[2].url, '/media/SmartXRay/Items/' + item + '/Characters/tm-12345-a1b2c3d4/Image');
+    const rows = panel.querySelectorAll('li');
+    assert.equal(rows.length, 4);
+    assert.equal(rows[0].querySelector('img').src, 'blob:local');
+    assert.equal(rows[1].querySelector('img').src, 'blob:local', 'the tmdb marker loads its portrait as an authenticated blob');
+    assert.match(rows[1].textContent, /TMDB Person/);
+    assert.match(rows[1].textContent, /Gast/);
+    assert.equal(rows[2].querySelector('img').src, 'https://jellyfin.invalid/media/Items/' + item + '/Images/Primary');
+    assert.equal(rows[3].querySelector('img'), null);
+    const notes = panel.querySelectorAll('p.sxr-note');
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].className, 'sxr-note');
+    assert.equal(notes[0].textContent, 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.');
+    assert.equal(panel.lastElementChild, notes[0], 'the attribution is shown below the cast');
+});
+
+test('The TMDB attribution appears only when the result carries tmdb: true', async t => {
+    const { window, api, panel, video, button } = player(t);
+    button.click();
+    await flush();
+    assert.match(panel.textContent, /Pia/);
+    assert.equal(panel.querySelector('p.sxr-note'), null, 'no attribution without tmdb in the result');
+    api.result = { ItemId: item, InScene: false, StartMs: 0, EndMs: 9000, Language: 'de', Tmdb: true,
+        Entries: [{ Name: 'Mit TMDB', Key: 'tm-7-abc' }] };
+    video.currentTime = 5;
+    video.dispatchEvent(new window.Event('seeked'));
+    await flush();
+    let notes = panel.querySelectorAll('p.sxr-note');
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].textContent, 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.');
+    assert.match(panel.textContent, /Mit TMDB/);
+    api.result = { ...api.result, Tmdb: false, StartMs: 9000, EndMs: 16000, Entries: [{ Name: 'Ohne TMDB', Key: 'jf-7' }] };
+    video.currentTime = 10;
+    video.dispatchEvent(new window.Event('seeked'));
+    await flush();
+    notes = panel.querySelectorAll('p.sxr-note');
+    assert.equal(notes.length, 0, 'the attribution disappears when the result no longer uses TMDB data');
+    assert.match(panel.textContent, /Ohne TMDB/);
+    assert.doesNotMatch(panel.textContent, /Mit TMDB/);
 });
 
 async function admin(t, config = {}, stats = {}) {
@@ -346,4 +653,3 @@ test('Version selection is explicit and a queued sync is distinct from an instal
     assert.equal(calls[1].url, '/media/SmartXRay/Items/' + other + '/Import');
     assert.match(el('import-result').textContent, /vorgemerkt/);
 });
-

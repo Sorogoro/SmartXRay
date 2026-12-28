@@ -5,6 +5,7 @@ using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SmartXRay.Analysis;
 using SmartXRay.Faces;
 
@@ -16,6 +17,7 @@ public sealed class Settings : BasePluginConfiguration
     public Guid[] LibraryIds { get; set; } = [];
     public bool Sidecars { get; set; } = true;
     public bool Remote { get; set; }
+    public bool Tmdb { get; set; }
     public bool LocalAnalysis { get; set; }
     public bool FaceRecognition { get; set; }
     public bool FaceFfmpeg { get; set; }
@@ -58,6 +60,8 @@ public sealed class Registration : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection services, IServerApplicationHost applicationHost)
     {
         services.AddSingleton(sp => new Store(Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "smart-xray", "cache.db")));
+        services.AddSingleton(sp => new Tmdb(sp.GetRequiredService<Store>(), sp.GetRequiredService<IApplicationPaths>(),
+            sp.GetRequiredService<ILogger<Tmdb>>()));
         services.AddSingleton<Catalog>();
         services.AddSingleton<FrameSampler>();
         services.AddSingleton<FaceFrames>();

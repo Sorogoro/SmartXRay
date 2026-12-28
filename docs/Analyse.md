@@ -48,6 +48,8 @@ Bildanker und Gesichtserkennung beantworten verschiedene Fragen und werden getre
 
 Gesichtsergebnisse werden nicht als Anker gespeichert, nicht in `timelines` übernommen und nicht auf andere Schnittfassungen übertragen; sie dienen ausschließlich der Anzeige. Umgekehrt fließen Bildanker nicht in die Gesichtserkennung ein. Für den Bildabgleich bleibt `requireSync` unverändert erforderlich, auch wenn die Gesichtserkennung aktiv ist. Eine Zeitachse mit Auftritten hat Vorrang vor Gesichtsergebnissen.
 
+Die optionale [TMDB-Anzeige](TMDB.md) ist ebenfalls kein Bestandteil des Bildabgleichs. Sie liefert nur Besetzung und Porträts, keine Szenen, keine Auftrittszeiten, keine Bildanker und keine Gesichtsreferenzen. Weder ihr Erscheinen noch ihre Abwesenheit verändert die hier beschriebene Synchronisation oder die Anforderungen an `requireSync`.
+
 ## Integrationstest
 
 Die Einstellung „Aktive FFmpeg-Zeit“ verändert die Pausen zwischen den Aufrufen für CPU und GPU. Bei 100 Prozent entfällt die künstliche Pause. Bei 10 Prozent beträgt sie das Neunfache der Aufrufdauer. Die Stream-Drosselung kann weiterhin ganze Abschnitte verschieben.

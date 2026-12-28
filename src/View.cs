@@ -4,6 +4,7 @@ namespace SmartXRay;
 public sealed class SceneView
 {
     private readonly Dictionary<string, Credit> _credits;
+    private readonly Dictionary<string, TmdbCredit> _tmdb = [];
     private readonly Dictionary<(string Key, string Language), Voice> _voices = [];
     private readonly long[] _edges;
     private readonly Appearance[][] _members;
@@ -11,8 +12,9 @@ public sealed class SceneView
     private readonly bool _estimates;
     public int Weight { get; }
     public bool Contains(string key) => _credits.ContainsKey(key);
+    public TmdbCredit? TmdbExtra(string key) => _tmdb.GetValueOrDefault(key);
 
-    public SceneView(Credit[] fallback, Timeline? timeline, IEnumerable<ChangeVoice> changes, bool estimates = false)
+    public SceneView(Credit[] fallback, Timeline? timeline, IEnumerable<ChangeVoice> changes, bool estimates = false, TmdbCredit[]? tmdb = null)
     {
         _estimates = estimates;
         _edition = timeline?.Edition ?? "";
@@ -20,6 +22,30 @@ public sealed class SceneView
             .DistinctBy(c => c.Key).DistinctBy(c => (c.Name, c.Role)).ToDictionary(c => c.Key);
         // Keep distinct imported character keys even when credits have identical labels.
         foreach (var c in timeline?.People ?? []) _credits[c.Key] = c;
+        if (tmdb is { Length: > 0 })
+        {
+            // Display-only fallback: local Jellyfin cast and already-present timeline people win.
+            var present = fallback.Concat(timeline?.People ?? [])
+                .Select(c => TmdbJson.NormalizeName(c.Name)).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
+            var pairs = _credits.Values.Select(c => (TmdbJson.NormalizeName(c.Name), c.Role)).ToHashSet();
+            var people = new HashSet<int>();
+            var added = 0;
+            foreach (var person in tmdb)
+            {
+                if (added >= TmdbJson.MaxPeople) break;
+                var name = person.Name?.Trim() ?? "";
+                if (!Importer.Text(name)) continue;
+                var role = string.IsNullOrWhiteSpace(person.Role) ? null : person.Role.Trim();
+                if (role != null && !Importer.Text(role, 300)) continue;
+                var normalized = TmdbJson.NormalizeName(name);
+                if (normalized.Length == 0 || present.Contains(normalized) || !people.Add(person.PersonId)) continue;
+                var key = TmdbJson.ExtraKey(person.PersonId, role);
+                if (!Importer.KeyPattern().IsMatch(key) || _credits.ContainsKey(key) || !pairs.Add((normalized, role))) continue;
+                _credits[key] = new Credit(key, name, role, ImageId: null);
+                _tmdb[key] = person;
+                added++;
+            }
+        }
         foreach (var c in _credits.Values)
             foreach (var v in c.Voices ?? [])
                 _voices[(c.Key, v.Original ? "" : Languages.Normalize(v.Language))] = v;
@@ -62,13 +88,15 @@ public sealed class SceneView
             var original = _voices.GetValueOrDefault((c.Key, ""));
             var dub = lang == "" ? null : _voices.GetValueOrDefault((c.Key, lang));
             return new(c.Key, c.Name, c.Role, original?.Name, dub?.Name, c.ImageId,
-                c.CharacterImage ? "local" : null, a?.Source ?? (a == null ? "Besetzung" : Source), a?.Confidence,
+                c.CharacterImage ? "local" : _tmdb.ContainsKey(c.Key) ? "tmdb" : null,
+                a?.Source ?? (a == null ? "Besetzung" : Source), a?.Confidence,
                 original?.Source, dub?.Source);
         }
+        var entries = scene.Length > 0
+            ? scene.Select(a => Describe(_credits[a.Key], a)).ToArray()
+            : _credits.Values.Select(c => Describe(c, null)).ToArray();
         return new(m.Id, scene.Length > 0, index >= 0 ? _edges[index] : 0,
             ms.HasValue && index + 1 < _edges.Length ? Math.Min(m.DurationMs, _edges[index + 1]) : m.DurationMs,
-            lang, _edition, scene.Length > 0
-                ? scene.Select(a => Describe(_credits[a.Key], a)).ToArray()
-                : _credits.Values.Select(c => Describe(c, null)).ToArray());
+            lang, _edition, entries, entries.Any(e => e.CharacterImageId == "tmdb"));
     }
 }

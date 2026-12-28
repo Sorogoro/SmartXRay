@@ -4,6 +4,8 @@ Smart X-Ray kann für **Filme und Serienfolgen ohne vorhandene Szenendaten** die
 
 Die Wiedererkennung ist bewusst begrenzt: Zugeordnet werden nur Personen, die in der Jellyfin-Besetzung stehen und für die ein lokales Porträt existiert. Unbekannte Personen werden nicht identifiziert, neue Rollen oder Synchronstimmen nicht abgeleitet. Der ausgegebene Wert ist eine Kosinus-Ähnlichkeit und keine Wahrscheinlichkeit.
 
+**TMDB bleibt außen vor.** Die optionale [TMDB-Anzeige](TMDB.md) ergänzt zwar Besetzung und Porträts in der Anzeige, fließt aber weder in die Gesichtserkennung noch in den Porträtcache. Als Referenzen dienen ausschließlich lokale Jellyfin-Porträts und der operatorbefüllte `portraits/`-Cache.
+
 ## Funktionsweise in Kürze
 
 1. **Nur bei Bedarf.** Ausgelöst wird ein einzelnes 60-Sekunden-Fenster durch **Minute prüfen** in der Verwaltung oder durch Wiedergabeereignisse einer nicht pausierten, nicht automatisierten Sitzung. Ein Abruf des X-Ray-Panels löst keine Gesichtserkennung aus. Es gibt keinen Bibliotheksscan und keine nachträgliche Massenanalyse. Titel mit vorhandenen Szenendaten werden nicht analysiert.
@@ -14,7 +16,7 @@ Die Wiedererkennung ist bewusst begrenzt: Zugeordnet werden nur Personen, die in
 
 ## Voraussetzungen
 
-- Jellyfin Server 12.4.0 mit Smart X-Ray 0.2.0 oder neuer.
+- Jellyfin Server 12.4.0 mit Smart X-Ray 0.3.0.0 oder neuer.
 - **CPython 3.10 bis 3.14** mit `venv` und `pip`. Die mitgelieferten, gehashten Pakete decken glibc-Linux (x86_64/AArch64, z. B. Ubuntu) und Windows x86_64 ab; musl-Systeme, PyPy und Free-Threaded-Builds sind nicht zugesagt.
 - Schreibzugriff auf das Einrichtungsziel, während das Skript läuft. Der Jellyfin-Dienst benötigt später nur **Lesezugriff** auf `venv/` und `models/`.
 - Netzwerkzugriff **nur während der Einrichtung** für die beiden Modelldateien und die Python-Pakete. Der spätere Betrieb ist vollständig lokal.
@@ -45,7 +47,7 @@ Die Befehle im Installationsarchiv ausführen und den Server vorher installieren
 2. **In den entpackten Plugin-Ordner wechseln** und das Setup ausführen. Das Skript legt die virtuelle Umgebung an, installiert die gehashten Pakete, lädt die Modelle, prüft Größe und SHA-256 und führt einen kurzen Test des echten Workers aus. Es bricht bei jedem Fehler ab. Ein erneuter Lauf ist möglich und überspringt bereits gültige Modelle.
 
    ```bash
-   cd /pfad/zu/SmartXRay_0.2.0.0
+   cd "/var/lib/jellyfin/plugins/Smart X-Ray_0.3.0.0"
    sudo bash face-worker/setup.sh /opt/smart-xray/face
    ```
 
@@ -228,7 +230,7 @@ Auch die Wiedergabe kann ein Fenster auslösen: beim Wiedergabestart und bei For
 # 1. Worker direkt prüfen (nach der Einrichtung)
 printf '%s\n' '{"portraits":[],"frames":[],"threshold":0.55,"margin":0.1}' | \
   /opt/smart-xray/face/venv/bin/python -I -B -u \
-  /pfad/zu/SmartXRay_0.2.0.0/face-worker/worker.py \
+  "/var/lib/jellyfin/plugins/Smart X-Ray_0.3.0.0/face-worker/worker.py" \
   --models /opt/smart-xray/face/models --threads 1 --memory-mb 512
 
 # 2. Nach Aktivierung im Dashboard ein Fenster anfragen (Token und Basis-URL anpassen)
@@ -237,4 +239,4 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST \
   'http://127.0.0.1:8096/SmartXRay/Items/<itemId>/Faces?positionMs=87000'
 ```
 
-Die Antwort des Workers erwartet `{"ok":true,"referenceCount":0,"frames":[]}`. Die HTTP-Antwort auf die Anfrage ist 202 (vorgemerkt), 204 (bereits geprüft) oder ein Fehlercode gemäß Tabelle. Für die Durchführung des Python-Tests im Quellarchiv siehe [README](../README.md#prüfungen).
+Die Antwort des Workers erwartet `{"ok":true,"referenceCount":0,"frames":[]}`. Die HTTP-Antwort auf die Anfrage ist 202 (vorgemerkt), 204 (bereits geprüft) oder ein Fehlercode gemäß Tabelle. Für die Durchführung des Python-Tests im Quellarchiv siehe [README](../README.md#build-und-tests).

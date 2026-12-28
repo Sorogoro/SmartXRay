@@ -11,7 +11,7 @@ using SmartXRay.Faces;
 namespace SmartXRay;
 
 public sealed class Worker(Store store, Catalog catalog, Central central, ISessionManager sessions, FaceRecognition faces,
-    IMediaEncoder encoder, FrameSampler sampler, IApplicationPaths paths, ILogger<Worker> log) : BackgroundService
+    IMediaEncoder encoder, FrameSampler sampler, IApplicationPaths paths, ILogger<Worker> log, Tmdb tmdb) : BackgroundService
 {
     private readonly Channel<(PlaybackProgressEventArgs Info,bool Start)> _starts = Channel.CreateBounded<(PlaybackProgressEventArgs,bool)>(
         new BoundedChannelOptions(128) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
@@ -40,6 +40,7 @@ public sealed class Worker(Store store, Catalog catalog, Central central, ISessi
                 try
                 {
                     faces.Reap(Plugin.Options is {Enabled:true,FaceRecognition:true});
+                    tmdb.Maintenance();
                     if (Plugin.Options.Enabled)
                     {
                         while (_starts.Reader.TryRead(out var message))
@@ -99,6 +100,16 @@ public sealed class Worker(Store store, Catalog catalog, Central central, ISessi
         var s = Plugin.Options;
         var target = catalog.Internal(Guid.Parse(j.Id),false);
         if (target == null || target.Media.Fingerprint != j.Fingerprint) { store.End(j); return; }
+        try
+        {
+            // Display-only enrichment. Tmdb catches its own failures; never let TMDB fail this job.
+            await tmdb.EnsureAsync(target.Media.TmdbKey, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            log.LogWarning("Smart X-Ray TMDB request failed ({Type})", ex.GetType().Name);
+        }
         var m = target.Media;
         var plan = store.PlanFor(j.Id);
         if (plan != null)

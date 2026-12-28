@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Test stub for systemctl. State lives in $SXR_TEST_STATE (a sandbox directory).
+set -u
+STATE="${SXR_TEST_STATE:?SXR_TEST_STATE fehlt}"
+LOG="$STATE/systemctl.log"
+printf '%s\n' "$*" >>"$LOG" 2>/dev/null || true
+
+cmd="${1:-}"
+shift || true
+case "$cmd" in
+  cat)
+    if [[ -f "$STATE/unit-present" ]]; then
+      printf '[Unit]\nDescription=Mock Jellyfin Server\nAfter=network-online.target\n\n[Service]\nUser=jellyfin\nEnvironmentFile=/etc/default/jellyfin\nExecStart=/usr/bin/jellyfin\n'
+      exit 0
+    fi
+    exit 1
+    ;;
+  is-active)
+    quiet=0
+    for arg in "$@"; do [[ "$arg" == "--quiet" || "$arg" == "-q" ]] && quiet=1; done
+    if [[ -f "$STATE/service-active" ]]; then
+      [[ "$quiet" -eq 1 ]] || printf 'active\n'
+      exit 0
+    fi
+    [[ "$quiet" -eq 1 ]] || printf 'inactive\n'
+    exit 3
+    ;;
+  show)
+    prop=""
+    want_value=0
+    unit=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        -p|--property) prop="${2:-}"; shift 2 ;;
+        --value) want_value=1; shift ;;
+        --) shift ;;
+        *) unit="$1"; shift ;;
+      esac
+    done
+    case "$prop" in
+      User)
+        if [[ "$want_value" -eq 1 ]]; then printf 'jellyfin\n'; else printf 'User=jellyfin\n'; fi
+        exit 0
+        ;;
+      Environment)
+        # Like systemd, report the environment captured at the last restart,
+        # not a drop-in that was only written (or reloaded) afterwards.
+        value=""
+        if [[ -f "$STATE/effective-env" ]]; then
+          value=$(head -n 1 "$STATE/effective-env")
+        fi
+        if [[ -n "$value" ]]; then
+          if [[ "$want_value" -eq 1 ]]; then
+            printf 'SMARTXRAY_FACE_HOME=%s\n' "$value"
+          else
+            printf 'Environment=SMARTXRAY_FACE_HOME=%s\n' "$value"
+          fi
+        else
+          if [[ "$want_value" -eq 1 ]]; then printf '\n'; else printf 'Environment=\n'; fi
+        fi
+        exit 0
+        ;;
+      *)
+        printf '\n'
+        exit 0
+        ;;
+    esac
+    ;;
+  daemon-reload)
+    exit 0
+    ;;
+  restart)
+    # Snapshot the SMARTXRAY_FACE_HOME from the drop-in as the effective
+    # environment of the restarted service.
+    dropin="$STATE/etc/systemd/system/jellyfin.service.d/smart-xray.conf"
+    : >"$STATE/effective-env"
+    if [[ -f "$dropin" ]]; then
+      sed -n 's/^Environment="SMARTXRAY_FACE_HOME=\(.*\)"$/\1/p' "$dropin" | head -n 1 >"$STATE/effective-env"
+    fi
+    touch "$STATE/restarted"
+    printf 'restart %s\n' "$*" >>"$STATE/restarts.log"
+    exit 0
+    ;;
+  start|stop|enable|disable)
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac

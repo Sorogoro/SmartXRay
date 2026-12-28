@@ -71,6 +71,7 @@
             <div><dt>Jellyfin-RAM</dt><dd id="sxr-workingSetMb"></dd></div>
             <div><dt>Jellyfin-CPU-Zeit</dt><dd id="sxr-cpuSeconds"></dd></div>
             <div><dt>Szenenserver</dt><dd id="sxr-remote-state"></dd></div>
+            <div><dt>TMDB</dt><dd id="sxr-tmdb-state"></dd></div>
             <div><dt>Gesichtserkennung</dt><dd id="sxr-face-state"></dd></div>
             <div><dt>Geprüfte Zeitfenster</dt><dd id="sxr-face-windows"></dd></div>
             <div><dt>Erkannte Auftritte</dt><dd id="sxr-face-matches"></dd></div>
@@ -92,6 +93,8 @@
                     <small>Gibt die Anbieter-ID des Titels an den konfigurierten Dienst weiter. Adresse und Token werden am Server hinterlegt. Erfordert den lokalen Bildabgleich.</small></label>
                 <label class="sxr-option"><input name="localAnalysis" type="checkbox">Fehlende Zuordnungen lokal prüfen
                     <small>Bildsignaturen abgleichen, wenn geeignetes Referenzmaterial vorliegt.</small></label>
+                <label class="sxr-option"><input name="tmdb" type="checkbox">TMDB-Besetzung und -Porträts ergänzen (nur Anzeige)
+                    <small>Ergänzt fehlende Besetzung, Rollen und Porträts aus TMDB. Keine Gesichtserkennung, kein Bibliotheksscan. Der Schlüssel wird nur serverseitig hinterlegt.</small></label>
                 <p id="sxr-remote-warning" role="status" data-error="true" hidden>Ohne lokale Prüfung bleiben externe Abrufe aus.</p>
                 <div class="sxr-face-settings">
                     <label class="sxr-option"><input name="faceRecognition" type="checkbox">Lokale Gesichtserkennung aktivieren
@@ -216,7 +219,7 @@
 
     let canRunFaces = false;
     let faceReady = false;
-    function statistics(s, config) {
+    function statistics(s, config, tmdb) {
         for (const key of ['hits', 'withScenes', 'missing', 'pending']) el(key).textContent = format(s[key]);
         const total = s.hits + s.misses;
         el('rate').textContent = total ? format(s.hits * 100 / total) + ' % von ' + format(total) + ' Abrufen' : 'Noch keine Abrufe';
@@ -227,6 +230,10 @@
         el('workingSetMb').textContent = format(s.workingSetMb) + ' MiB';
         el('cpuSeconds').textContent = format(s.cpuSeconds) + ' s';
         el('remote-state').textContent = config.remote ? (s.remoteReady ? 'Konfiguriert' : 'Konfiguration fehlt') : 'Aus';
+        el('tmdb-state').textContent = !config.tmdb ? 'Aus'
+            : tmdb?.ready ? 'Bereit'
+            : tmdb?.keySource === 'invalid' ? 'ungültig'
+            : 'Schlüssel fehlt';
         faceReady = s.faceReady === true;
         const enabled = config.enabled && config.faceRecognition;
         canRunFaces = enabled && faceReady;
@@ -237,7 +244,7 @@
         el('overview').hidden = false;
     }
 
-    const flags = ['enabled', 'sidecars', 'remote', 'localAnalysis', 'hardware', 'throttle', 'faceRecognition', 'faceFfmpeg'];
+    const flags = ['enabled', 'sidecars', 'remote', 'tmdb', 'localAnalysis', 'hardware', 'throttle', 'faceRecognition', 'faceFfmpeg'];
     const numbers = ['cpuThreads', 'ramMb', 'gpuIndex', 'dutyPercent', 'requestsPerMinute', 'faceThreshold', 'faceRamMb'];
     const field = name => settings.elements.namedItem(name);
     const faces = el('faces');
@@ -281,7 +288,7 @@
         el('refresh').disabled = true;
         try {
             const info = await read('Admin');
-            statistics(info.stats, info.settings);
+            statistics(info.stats, info.settings, info.tmdb);
             if (full || el('fields').disabled) populate(info.settings, info.libraries);
             report('status');
         } catch {

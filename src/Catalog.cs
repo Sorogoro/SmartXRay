@@ -11,7 +11,7 @@ using Microsoft.Extensions.Caching.Memory;
 namespace SmartXRay;
 
 public sealed record Resolved(Video File, Media Media, string? Language, bool Ambiguous = false);
-public sealed class Catalog(ILibraryManager library, ISessionManager sessions, IUserManager users, Store store) : IDisposable
+public sealed class Catalog(ILibraryManager library, ISessionManager sessions, IUserManager users, Store store, Tmdb tmdb) : IDisposable
 {
     private readonly MemoryCache _seen = new(new MemoryCacheOptions { SizeLimit = 256 });
     private readonly object _refresh = new();
@@ -83,7 +83,9 @@ public sealed class Catalog(ILibraryManager library, ISessionManager sessions, I
             file.RunTimeTicks > 172800000L * TimeSpan.TicksPerMillisecond) return null;
         var folder = library.GetCollectionFolders(title).FirstOrDefault(f => s.LibraryIds.Length == 0 || s.LibraryIds.Contains(f.Id));
         if (folder == null) return null;
-        var key = (file.Id, file.DateModified, file.Size, file.RunTimeTicks, title.DateLastSaved, folder.Id, s);
+        var tmdbCandidate = s.Tmdb ? TmdbKeys.For(title, id => library.GetItemById<Series>(id)) : null;
+        var tmdbActive = s.Tmdb && tmdbCandidate != null && tmdb.Configured;
+        var key = (file.Id, file.DateModified, file.Size, file.RunTimeTicks, title.DateLastSaved, folder.Id, s, tmdbCandidate, tmdbActive);
         if (!played && _seen.TryGetValue<Media>(key, out var known) && known != null)
             return new(file,known,lang);
         var fi = !file.IsShortcut && Path.IsPathFullyQualified(file.Path) ? new FileInfo(file.Path) : null;
@@ -101,10 +103,11 @@ public sealed class Catalog(ILibraryManager library, ISessionManager sessions, I
             }).ToArray();
         long duration = file.RunTimeTicks.Value / TimeSpan.TicksPerMillisecond;
         var stamp = $"{size}-{modified.Ticks}-{duration}-{string.Join(',',ids)}";
-        var m = new Media(file.Id.ToString("N"),stamp,duration,ids,size,modified,folder.Id.ToString("N"),cast);
+        var m = new Media(file.Id.ToString("N"),stamp,duration,ids,size,modified,folder.Id.ToString("N"),cast,
+            tmdbActive ? tmdbCandidate : null);
         lock (_refresh)
         {
-            store.Observe(m, played, enqueue && (s.Sidecars || s.Remote || s.LocalAnalysis));
+            store.Observe(m, played, enqueue && (s.Sidecars || s.Remote || s.LocalAnalysis || tmdbActive));
             _seen.Set(key,m,new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2) });
         }
         return new(file,m,lang);

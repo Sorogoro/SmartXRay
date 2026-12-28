@@ -10,7 +10,7 @@ namespace SmartXRay;
 
 [ApiController, Authorize, Route("SmartXRay"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryManager library,
-    IApplicationPaths paths, Central central, FaceRecognition faces) : ControllerBase
+    IApplicationPaths paths, Central central, FaceRecognition faces, Tmdb tmdb) : ControllerBase
 {
     private static JsonResult Reply(object data) => new(data, Importer.Json);
 
@@ -38,17 +38,32 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
     }
 
     [HttpGet("Items/{itemId:guid}/Characters/{key}/Image")]
-    public IActionResult Character(Guid itemId,string key)
+    public async Task<IActionResult> Character(Guid itemId,string key, CancellationToken token)
     {
-        if (!Importer.KeyPattern().IsMatch(key) || catalog.ForUser(User,itemId,false) is not { } target ||
-            !store.Read(target.Media).Lookup(target.Media,null,null,1).Entries.Any(e => e.Key == key && e.CharacterImageId == "local"))
+        if (!Importer.KeyPattern().IsMatch(key) || catalog.ForUser(User,itemId,false) is not { } target)
             return NotFound();
-        var image = new FileInfo(Path.Combine(paths.DataPath,"smart-xray","characters",target.Media.Id,key + ".jpg"));
-        if (!image.Exists || image.LinkTarget != null || image.Length is < 4 or > 2097152) return NotFound();
-        var bytes = System.IO.File.ReadAllBytes(image.FullName);
-        if (bytes[0] != 255 || bytes[1] != 216) return NotFound();
-        Response.Headers["X-Content-Type-Options"] = "nosniff";
-        return File(bytes,"image/jpeg");
+        var view = store.Read(target.Media);
+        var entry = view.Lookup(target.Media,null,null,1).Entries.FirstOrDefault(e => e.Key == key);
+        if (entry == null) return NotFound();
+        if (entry.CharacterImageId == "local")
+        {
+            var image = new FileInfo(Path.Combine(paths.DataPath,"smart-xray","characters",target.Media.Id,key + ".jpg"));
+            if (!image.Exists || image.LinkTarget != null || image.Length is < 4 or > 2097152) return NotFound();
+            var bytes = System.IO.File.ReadAllBytes(image.FullName);
+            if (bytes[0] != 255 || bytes[1] != 216) return NotFound();
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(bytes,"image/jpeg");
+        }
+        if (entry.CharacterImageId == "tmdb" && view.TmdbExtra(key) is { } extra && extra.Profile != null)
+        {
+            // Only keys marked as TMDB extras by the current view can reach this path; imported
+            // timeline keys are never marked here. The image is fetched server-side and cached.
+            var image = await tmdb.EnsurePortraitAsync(extra.PersonId, extra.Profile, token);
+            if (image == null) return NotFound();
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(image.Bytes, image.ContentType);
+        }
+        return NotFound();
     }
 
     [HttpPost("Items/{itemId:guid}/Import"), Authorize(Policy = Policies.RequiresElevation), RequestSizeLimit(Importer.Limit)]
@@ -87,7 +102,8 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
     {
         settings = Plugin.Options,
         libraries = library.GetVirtualFolders(false).Select(f => new { id = f.ItemId, f.Name }).ToArray(),
-        stats = store.Stats(catalog.Active().Length,central.Ready,faces.Ready)
+        stats = store.Stats(catalog.Active().Length,central.Ready,faces.Ready),
+        tmdb = new { ready = tmdb.Ready, keySource = tmdb.KeySource }
     });
 
     [HttpPost("Admin"), Authorize(Policy = Policies.RequiresElevation)]
@@ -96,6 +112,10 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
         if (!settings.Valid()) return BadRequest();
         Plugin.Instance.UpdateConfiguration(settings);
         if (!settings.FaceRecognition) store.CancelPendingFaces();
+        // Re-read a possibly changed TMDb key, clear an earlier 401/403 backoff and refresh
+        // views so enabling/disabling the display enrichment takes effect immediately.
+        tmdb.ResetAuth();
+        store.ClearViews();
         return NoContent();
     }
 }
