@@ -259,7 +259,7 @@ in einer Git-Bash-Sandbox mit gestubbten Systembefehlen (473 Prüfungen; inkl.
 Idempotenz, Dry-Run, falsches Passwort, Docker-Abbruch, `--skip-face`,
 Drop-in-Konflikt, `--no-restart`-Abbruch vor Repository-Änderung, ungültiges
 `--python`, TMDb-Nein/Ja ohne Wertausgabe) und der API-Helfer gegen eine echte
-lokale **Jellyfin-12.4.0**-Instanz (74 Prüfungen: Login, Repository-Ergänzung,
+lokale **Jellyfin-12.4.0**-Instanz (75 Prüfungen: Login, Repository-Ergänzung,
 Neustart, Katalog, Installation, Neustart, `/Plugins` Active,
 `/SmartXRay/Admin` faceReady=false, Logout).
 
