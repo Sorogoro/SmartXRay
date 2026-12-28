@@ -1,78 +1,116 @@
 # Smart X-Ray 0.2.0
 
-Server-Plugin für **Jellyfin 12.4.0** mit optionaler Integration in Jellyfin Web. Smart X-Ray zeigt belegte Auftritte aus bereits vorhandenen Szenendaten und kann für Filme und Serienfolgen **ohne Szenendaten** die vorhandene Besetzung lokal per Gesichtserkennung zuordnen. Es läuft vollständig lokal und startet keinen Vollscan. Der optionale Szenenkatalog ist als eigenständig betreibbarer Dienst enthalten. Es gibt keinen mitgelieferten Bestand kommerzieller Filmzeitachsen.
+Zeigt, welche Schauspieler in der aktuellen Szene zu sehen sind – für Filme und Serienfolgen in Jellyfin. Die Zuordnung läuft lokal auf dem eigenen Server.
 
-**[Installation unter Ubuntu](INSTALL.md)** · **[Gesichtserkennung einrichten](docs/Gesichter.md)** · **[Webplayer](docs/Web.md)** · **[Beispieldaten](examples/Film.smartxray.json)**
+**Status:** Frühe Version. Szenen aus geprüften Importen werden direkt angezeigt. Die optionale lokale Gesichtserkennung für Titel ohne Szenendaten wurde mit synthetischen Testmedien geprüft; eine belastbare Genauigkeitsmessung für kommerzielle Filme und Serien steht aus.
 
-### Was Smart X-Ray kann
+**Besetzung kann fehlen oder falsch sein.** Ohne ausreichende Belege bleibt die Anzeige bei „Allgemeine Besetzung“. Geschätzte Treffer sind als solche gekennzeichnet und ersetzen keine geprüften Szenendaten.
 
-- Jellyfin-Besetzung, Serienrollen und Gaststars mit lokalen Szenen zusammenführen. Import von `smart-xray/1` oder passenden X-Ray-v1-Dokumenten. Dateiaustausch erkennen und den SQLite-Cache erneuern.
-- **Lokale Gesichtserkennung ohne Szenendaten.** Für Filme und Serienfolgen ohne gespeicherte Szenenzeitachse vergleicht der Server die in Jellyfin vorhandene Besetzung mit vorhandenen Jellyfin-Trickplay-Bildern. Nur wenn die Trickplay-Vorschauen fehlen oder nicht ausreichen und die Option ausdrücklich aktiviert ist, werden einzelne Bilder mit Jellyfin-FFmpeg nachgeladen. Analysiert wird ausschließlich ein angefordertes 60-Sekunden-Fenster, ausgelöst durch eine Administratoranfrage oder die Wiedergabe; es gibt keinen Bibliotheksscan und keine nachträgliche Massenanalyse. Gesichtsmerkmale bleiben im Arbeitsspeicher des lokalen Hilfsprogramms. Einzelheiten und Einrichtung: [Gesichtserkennung](docs/Gesichter.md).
-- Verwandte Fassungen über verfügbare Bildanker, Trickplay und gezielte FFmpeg-Stichproben abgleichen. Nur ausreichend bestätigte Abschnitte übernehmen. Ohne belastbare Daten bleibt die Anzeige „Allgemeine Besetzung“.
-- Charakterbilder und belegte Original- sowie Synchronstimmen passend zur Audiospur anzeigen. Manuelle Sprachkorrekturen bleiben lokal. Keine Sprecherableitung aus einer Übersetzung.
-- Eine X-Ray-Schaltfläche und ein Panel im Webplayer bereitstellen. Die Schaltfläche erfordert eine zusätzliche Skripteinbindung. Die Verwaltungsseite ist in der DLL enthalten.
-- Optional eine eigene HTTPS-Quelle mit serverseitigem Token abfragen. Das Plugin sendet keine Bilder, Tonspuren oder biometrischen Profile. Bildanalyse, Gesichtserkennung und Katalog sind anfangs ausgeschaltet.
+**Schnellstart:** [In Jellyfin installieren](#in-jellyfin-installieren) · [Gesichtserkennung](docs/Gesichter.md) · [Webplayer](docs/Web.md) · [Dokumentation](#dokumentation)
 
-**Grenzen.** Die Gesichtserkennung ordnet nur Personen zu, die bereits in der Jellyfin-Besetzung geführt werden und für die ein lokales Porträt vorliegt. Sie identifiziert keine unbekannten Personen aus einem Film und lernt keine neuen Darsteller an. Ähnlichkeitswerte sind Kosinuswerte und keine kalibrierten Trefferwahrscheinlichkeiten; abweichende Bildausschnitte, Masken, Trickplay-Abstände und fehlende Porträts begrenzen die Abdeckung. Für fremde Schnittfassungen ist weiterhin ein geprüfter Import oder belegte Vergleichsdaten nötig. Das Plugin ist kein Ersatz für einen Anbieter von Szenen- oder Synchronrechten. Es installiert keine Modelle oder Client-Code auf nativen Drittanbieter-Geräten.
+## In Jellyfin installieren
 
-### Dokumentation
+Smart X-Ray benötigt **Jellyfin Server 12.4.0**. Für Jellyfin 10.11 ist dieses Paket nicht geeignet.
 
-| Ziel | Unterlagen |
+1. **Plugin-Repository in Jellyfin hinzufügen.** Im Dashboard unter **Plugins → Repositories** diese URL eintragen und speichern:
+
+   ```text
+   https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
+   ```
+
+   Falls der Katalog die neue Quelle nicht sofort zeigt, Jellyfin einmal neu starten. Im Plugin-Katalog unter **Verfügbar** erscheint **Smart X-Ray 0.2.0.0**. Installieren und Jellyfin anschließend neu starten.
+
+2. **Bibliotheken freigeben und Funktionen einschalten.** Im Dashboard unter **Plugins → Smart X-Ray** die gewünschten Bibliotheken auswählen und speichern. Die lokale Bildanalyse für andere Schnittfassungen und die lokale Gesichtserkennung sind getrennt schaltbar und anfangs aus.
+
+3. **Szenen bereitstellen oder Gesichtserkennung einrichten.** Für bereits geprüfte Szenen eine `smart-xray/1`-Datei importieren, eine passende Begleitdatei neben die Mediendatei legen oder den optionalen Szenenkatalog anbinden. Für Titel ohne Szenendaten kann stattdessen die [lokale Gesichtserkennung](docs/Gesichter.md) eingerichtet werden. Sie benötigt einmalig Python-Umgebung und Modelle auf dem Server; die Modelle sind nicht Teil des Plugin-Pakets.
+
+4. **X-Ray im Webplayer öffnen.** Die Schaltfläche **X-Ray** erscheint im HTML5-Player, wenn das mitgelieferte Skript `src/Web/player.js` in Jellyfin Web eingebunden ist. Die Einbindung ist in [docs/Web.md](docs/Web.md) beschrieben. Die Einbindung ist der einzige notwendige Eingriff in Jellyfin Web; das Plugin verändert die Weboberfläche nicht von selbst.
+
+Die manuelle Installation aus dem ZIP-Archiv und ein Funktionstest sind in [INSTALL.md](INSTALL.md) beschrieben. Ein Beispiel für eine Zeitachse liegt unter [examples/Film.smartxray.json](examples/Film.smartxray.json).
+
+## Was Smart X-Ray kann
+
+- **Bestätigte Auftritte anzeigen.** Geprüfte Szenen aus Importen, Begleitdateien oder dem eigenen Szenenkatalog werden mit Besetzung, Rollen und belegten Stimmen dargestellt.
+- **Lokale Gesichtserkennung ohne Szenendaten.** Für Filme und Serienfolgen ohne Zeitachse vergleicht der Server die vorhandene Jellyfin-Besetzung mit lokalen Porträts. Bevorzugt werden vorhandene Trickplay-Bilder; FFmpeg wird nur bei ausdrücklich aktivierter Option und fehlenden oder unzureichenden Vorschauen verwendet.
+- **Nur bei Bedarf.** Die Gesichtserkennung prüft ausschließlich ein angefordertes 60-Sekunden-Fenster, ausgelöst durch **Minute prüfen** oder Wiedergabeereignisse. Ein Bibliotheksscan, ein Titellookup oder das Öffnen des X-Ray-Panels löst sie nicht aus. Titel mit vorhandenen Szenen werden nicht analysiert.
+- **Andere Schnittfassungen.** Belegte Auftritte lassen sich über Bildanker auf andere Fassungen übertragen; nur ausreichend bestätigte Abschnitte werden übernommen.
+- **Stimmen nach Tonspur.** Originalstimmen und belegte Synchronstimmen werden passend zur erkannten Audiospur angezeigt. Manuelle Korrekturen bleiben lokal.
+- **Standalone-Katalog.** Der optionale zentrale Szenendienst ist getrennt vom Plugin betreibbar und nutzt eigene Tokens. Er ist standardmäßig nicht angebunden.
+
+## So arbeitet es
+
+1. **Lokale Daten zuerst.** Ein bestätigter Import hat Vorrang. Danach prüft der Hintergrunddienst Begleitdateien und den optionalen Szenenkatalog. Ohne belastbare Zuordnung bleibt die allgemeine Besetzung sichtbar.
+2. **Szenen statt Raten.** Die lokale Gesichtserkennung ordnet nur Personen zu, die bereits in der Jellyfin-Besetzung stehen und für die ein lokales Porträt existiert. Es werden keine unbekannten Personen benannt, keine Rollen aus mehrdeutigen Porträts abgeleitet und keine Synchronstimmen aus Gesichtern erraten.
+3. **Trickplay zuerst.** Vorhandene Jellyfin-Trickplay-Kacheln liefern die Bildproben, ohne neue Trickplay-Erzeugung anzufordern. Jellyfin-FFmpeg wird nur als optionaler Rückfall für einzelne Bilder verwendet, wenn die Voraussetzungen dafür aktiviert sind.
+4. **Evidenz statt Einzeltreffer.** Ein Gesichtstreffer zählt nur, wenn er die Schwelle erreicht, sich ausreichend vom zweitbesten Porträt unterscheidet und durch eine nahe benachbarte Beobachtung bestätigt wird. Kurze oder weit auseinanderliegende Stichproben werden nicht überbrückt.
+5. **Lokale Verarbeitung.** Der Python-Worker läuft getrennt vom Jellyfin-Prozess, mit reduzierter Umgebung und begrenztem Speicher. Gesichtsmerkmale existieren nur im Arbeitsspeicher; in der Datenbank stehen lediglich Zeitintervalle, Besetzungsschlüssel, Kosinuswert und Bildquelle.
+
+## Grenzen
+
+- Die Gesichtserkennung ist eine Wiedererkennung der bereits geführten Besetzung, keine automatische Identifikation unbekannter Personen.
+- Ähnlichkeitswerte sind Kosinuswerte und keine kalibrierten Trefferwahrscheinlichkeiten. Maske, Blickrichtung, Licht, kleine Gesichter, fehlende Porträts und weite Trickplay-Abstände können Treffer verhindern.
+- Die Analyse ist absichtlich konservativ: Sie prüft nur angeforderte Fenster, nicht die ganze Bibliothek. Fehlende Szenen führen zur allgemeinen Besetzung statt zu einer Vermutung.
+- Für fremde Schnittfassungen ist weiterhin ein Bildabgleich mit ausreichenden Ankern nötig. Die Gesichtserkennung synchronisiert keine Fassungen.
+- Das Plugin installiert keinen Client-Code auf nativen Drittanbieter-Apps. Für Jellyfin Android, Swiftfin, Streamyfin und weitere Clients ist eine eigene Integration nötig; die geprüften Grenzen stehen in [docs/Web.md](docs/Web.md).
+
+## Last und Datenschutz
+
+- **Kein Vollscan.** Bildanalyse und Gesichtserkennung starten nur bei Bedarf; es gibt keinen automatischen Lauf über die gesamte Bibliothek.
+- **Wiedergabe hat Vorrang.** Während aktiver Wiedergaben verschiebt der Dienst neue Bildaufträge; der Gesichts-Worker erhält dann einen Thread und der FFmpeg-Rückfall höchstens 30 % aktive Zeit. Einzelne Einstellungen begrenzen Threads, Arbeitsspeicher, aktive FFmpeg-Zeit, GPU-Zugriff und Stream-Drosselung.
+- **Lokal.** Der Worker startet nur aus dem Hintergrunddienst, erhält lokale Dateipfade und kommuniziert über eine lokale Pipe. Gesichtserkennung und Bildabgleich senden nichts an den Szenenkatalog oder an Dritte. Nur der ausdrücklich aktivierte Szenenkatalog kontaktiert die konfigurierte HTTPS-Adresse.
+- **Vertrauliche Daten.** Die SQLite-Datei enthält Besetzung, Szenen und lokale Gesichtsergebnisse, aber keine Videos, Gesichtsausschnitte, Porträts oder Einbettungsvektoren. Datenbank, lokale Bilder und Sicherungen gehören in den geschützten Serverbereich.
+
+## Dokumentation
+
+| Ziel | Unterlage |
 |---|---|
-| Bestehendes Plugin und Lizenz prüfen | [Quellanalyse von jellyfin-xray](docs/Bestand.md) |
-| Ablauf, Datenbank, Cache und Datenschutz verstehen | [Technische Architektur](docs/Architektur.md) |
-| Eine Zeitachse importieren oder einen Client anbinden | [REST-API und JSON-Vertrag](docs/API.md) |
-| Andere Schnittfassungen unterstützen | [Bildabgleich und Referenzwerkzeug](docs/Analyse.md) |
-| Lokale Gesichtserkennung installieren und betreiben | [Gesichter, Modelle, Last und Grenzen](docs/Gesichter.md) |
-| Zentralen Dienst bereitstellen | [Katalog, Tokens und Betrieb](docs/Dienst.md) |
-| Client-Unterstützung prüfen | [Jellyfin Web und native Clients](docs/Web.md) |
-| Laufzeit, CPU, Zuordnung und Speicher einordnen | [Messwerte](docs/Benchmarks.md) und [Vergleich mit Originalquellen](docs/Vergleich.md) |
+| Gesichtserkennung installieren und betreiben | [Gesichter, Modelle, Last und Grenzen](docs/Gesichter.md) |
+| Jellyfin-Plugin-Repository und Aktualisierung | [repository/README.md](repository/README.md) |
+| Webplayer einrichten, Bedienung und geprüfte Clients | [Jellyfin Web](docs/Web.md) |
+| Ablauf, Datenbank, Cache und Datenschutz | [Technische Architektur](docs/Architektur.md) |
+| Zeitachse importieren, API und JSON-Vertrag | [API](docs/API.md) |
+| Andere Schnittfassungen abgleichen | [Bildabgleich und Referenzwerkzeug](docs/Analyse.md) |
+| Zentralen Szenenkatalog bereitstellen | [Katalog, Tokens und Betrieb](docs/Dienst.md) |
+| Bestehendes Plugin und Herkunft einordnen | [Quellanalyse](docs/Bestand.md) |
+| Laufzeit, Speicher und Vergleich | [Messwerte](docs/Benchmarks.md) und [Vergleich](docs/Vergleich.md) |
+| Installation aus dem Archiv | [INSTALL.md](INSTALL.md) |
 
-### Build aus dem Quellarchiv
+## Build und Tests
 
-Benötigt werden .NET SDK 10.0.405 und für die optionalen Videotests Jellyfin-FFmpeg mit FFprobe. Die Abhängigkeiten sind in den NuGet-Lockdateien fixiert. Der normale Build kompiliert keinen Upstream-Code. Unter Ubuntu im Stammverzeichnis `bash build.sh` ausführen. Die folgenden Einzelbefehle funktionieren auch ohne Bash. Für einen erneuten Packlauf einen unbenutzten Ausgabeordner wählen.
+Benötigt werden .NET SDK 10.0.405 und für die optionalen Videotests Jellyfin-FFmpeg mit FFprobe. Die NuGet-Abhängigkeiten sind über Lockdateien fixiert. Im Stammverzeichnis:
 
 ```bash
 dotnet restore SmartXRay.slnx -m:1 --configfile NuGet.Config --locked-mode
 dotnet build SmartXRay.slnx -m:1 --no-restore -c Release
-dotnet test tests -c Release --no-build -m:1
+X_RAY_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg dotnet test tests -c Release --no-build -m:1
 dotnet tools/package/bin/Release/net10.0/Package.dll artifacts
 ```
 
-Das Paketwerkzeug setzt feste Archivzeiten, Dateirechte und Sortierung und gibt SHA-256-Prüfsummen aus. Die Plugin-DLL ist plattformneutral. Sie verwendet die zum Server gehörenden Versionen von Jellyfin.Controller und Microsoft.Data.Sqlite. Das Installationsarchiv enthält zusätzlich das Webplayer-Skript, den Python-Worker und die Einrichtungsskripte für Linux und Windows. Die Python-Umgebung und die Modelle werden auf dem Server getrennt eingerichtet und sind nicht Teil des Archivs. Nur das Installationsarchiv gehört auf den Server. Quellarchiv, Testabhängigkeiten und der Katalogdienst gehören außerhalb des Plugin-Verzeichnisses abgelegt.
+**Lokal ausgeführt** unter Windows x64 mit SDK 10.0.405, Jellyfin Server 12.4.0, Jellyfin Web 12.4, FFmpeg 8.1.3 und Node 24:
 
-### Prüfungen
+- 36 .NET-Tests, darunter Videoproben, CPU-Fallback, Trickplay und Gesichtserkennungslogik
+- 9 Python-Tests, darunter Protokollgrenzen, Speicherbudget und echte Modellinferenz mit lokalen Testbildern
+- 12 DOM-Tests für Verwaltungsseite, Player, Berechtigungen und geschätzte Treffer
+- Integrationstest mit Jellyfin 12.4: Wiedergabe-Auslösung, FFmpeg-Rückfall, Trickplay-Vorrang ohne FFmpeg, Serienfolge mit Serienbesetzung, Import-Vorrang und Rechteprüfung
+- Installation über das öffentliche Jellyfin-Plugin-Repository: Manifest geladen, Paket geprüft und installiert, Plugin nach Neustart aktiv
 
-**Lokal ausgeführt** unter Windows x64 mit SDK 10.0.405, Jellyfin Server 12.4.0, Jellyfin Web 12.4, FFmpeg 8.1.3, Node 24 und Edge 159. Der .NET-Testlauf umfasst 36 Tests einschließlich Videoproben, gescheiterter Hardwareinitialisierung mit CPU-Fallback, Trickplay-Auflösung und Gesichtserkennungslogik. Die neun Python-Tests prüfen Protokollgrenzen, Speicherbudget und die echte Modellinferenz mit lokalen Testbildern; ein Integrationstest prüft die Auslösung durch Wiedergabe, den FFmpeg-Fallback, den Import-Vorrang sowie die Rechteprüfung mit dem echten Jellyfin-Server. Die zwölf DOM-Tests prüfen unter anderem die Gesichtserkennungs-Einstellungen und die Anzeige geschätzter Treffer. Trickplay-Vorrang und Serienfolge werden im Integrationstest gesondert geprüft. [Adminansicht](docs/admin.png) · [Szenenanzeige](docs/player.png) · [Allgemeine Besetzung](docs/gap.png)
+Ein nativer Ubuntu-Lauf, ein GPU-Lauf der Gesichtserkennung und die Genauigkeit an realen kommerziellen Filmen und Serien wurden nicht geprüft. Die Messung mit 10.000 Fassungen prüft die Speicherung, keine vollständige Jellyfin-Installation dieser Größe.
 
-Ein nativer Ubuntu-Lauf, ein echter beschleunigter GPU-Decoder und die Genauigkeit bei kommerziellen Filmen wurden nicht geprüft. Die Gesichtserkennung wurde nur mit synthetischen Testmedien und lokalen Testporträts geprüft; Aussagen zu Präzision oder Recall realer Film- und Serieninhalte sind damit nicht verbunden. Die synthetische Messung mit 10.000 Fassungen testet die Speicherung, keine komplette Jellyfin-Installation dieser Größe.
-
-Weitere Tests aus dem Stammverzeichnis nach dem Release-Build
+Der isolierte Jellyfin-Integrationstest liegt unter `integration/jellyfin.mjs` und wird nach dem Release-Build so gestartet:
 
 ```bash
-export X_RAY_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg
-dotnet test tests -c Release --no-build -m:1
-node service/test.mjs
-npm --prefix webtests ci --ignore-scripts
-npm --prefix webtests test
-
-# Lokaler Python-Worker; Modelle und Testbilder werden nicht mitgeliefert.
-SXR_FACE_FIXTURES=/pfad/zu/face-test /pfad/zu/face-test/venv/bin/python \
-  -m unittest discover -s face-worker -p 'test_worker.py' -v
-
-# Isolierter Server mit eigener Testdatenbank und dynamischem Loopback-Port.
-node integration/jellyfin.mjs /usr/lib/jellyfin/bin/jellyfin "$X_RAY_FFMPEG" \
-  src/bin/Release/net10.0/Jellyfin.Plugin.SmartXRay.dll
-
-# Optional mit Gesichtserkennung und echter Weboberfläche.
-SXR_FACE_FIXTURES=/pfad/zu/face-test \
-SXR_WEB_DIR=/usr/share/jellyfin/web SXR_BROWSER_PATH=/usr/bin/chromium \
-  node integration/jellyfin.mjs /usr/lib/jellyfin/bin/jellyfin "$X_RAY_FFMPEG" \
-  src/bin/Release/net10.0/Jellyfin.Plugin.SmartXRay.dll
+node integration/jellyfin.mjs /usr/lib/jellyfin/bin/jellyfin \
+  "$X_RAY_FFMPEG" src/bin/Release/net10.0/Jellyfin.Plugin.SmartXRay.dll
 ```
 
-Die Programmpfade können je nach Distribution abweichen. Den Test als normalen Benutzer mit einer separaten Jellyfin-Programmdatei ausführen. Der Test startet eine eigene Instanz, erzeugt ein zufälliges Testpasswort und arbeitet nur mit einem neu angelegten Serververzeichnis. Über `SXR_PLUGIN_DIR` lässt sich zusätzlich der entpackte Installationsordner mit der DLL und allen Begleitdateien testen. Beim optionalen Webtest wird eine Kopie des Webverzeichnisses angepasst. Logs, temporäre Datenbank und Bildschirmaufnahmen verbleiben im ausgegebenen Testverzeichnis. Für den FFmpeg-Test muss `X_RAY_FFMPEG` auf eine lokale ausführbare Datei zeigen. Ohne die Variable wird genau dieser Test übersprungen. `SXR_FACE_FIXTURES` verweist auf einen lokalen Ordner mit `venv`, `models`, `david1.jpg` und `david2.jpg`; ohne diese Variable laufen die Gesichtsteile des Integrationstests nicht.
+Mit `SXR_FACE_FIXTURES` werden zusätzlich Trickplay-Vorrang, FFmpeg-Rückfall und Serienfolge geprüft; die lokalen Testbilder und Modelle sind nicht Teil des Repositorys. Weitere Testanleitungen stehen in [docs/Web.md](docs/Web.md#tests), [docs/Analyse.md](docs/Analyse.md#integrationstest) und [docs/Gesichter.md](docs/Gesichter.md).
 
-### Lizenz und Herkunft
+## Mitwirken
 
-GPL-3.0-only, siehe [LICENSE](LICENSE). Smart X-Ray ist eine eigenständige Implementierung. Die [Quellanalyse](docs/Bestand.md) nennt die Projekte und den untersuchten Commit. Der getrennte Benchmark kompiliert bei Bedarf Originalquellen aus einem zusätzlich ausgecheckten GPL-Projekt. Dessen Binärdatei, fremde Modelle und Medien werden nicht mitgeliefert. Zum Plugin-Archiv gehört das gleichzeitig ausgegebene Quellarchiv derselben Version. Bei Weitergabe des Plugins den zugehörigen Quelltext und die Lizenz mit bereitstellen. Die fiktive Beispieldatei ist als CC0-1.0 gekennzeichnet. Die Rechte an Medien, Metadaten, Bildern und einzelnen Datensätzen sind gesondert zu prüfen. Die optionalen Gesichtsmodelle werden vom Einrichtungsskript aus dem OpenCV Zoo geladen und unterliegen eigenen Lizenzen (YuNet: MIT, SFace: Apache-2.0); sie sind nicht Bestandteil der Smart-X-Ray-Archive.
+Fehlerberichte und Verbesserungen sind willkommen. Bitte keine Tokens, Zugangsdaten, lokalen Pfade, Porträts oder Medieninhalte in Issues, Logs oder Berichten veröffentlichen.
+
+## Lizenz und Herkunft
+
+Code und Icon stehen unter **GPL-3.0-only**, siehe [LICENSE](LICENSE). Smart X-Ray ist eine eigenständige Implementierung. Die [Quellanalyse](docs/Bestand.md) nennt die untersuchten Projekte und Commits. Der getrennte Benchmark kompiliert bei Bedarf Originalquellen aus einem zusätzlich ausgecheckten GPL-Projekt; dessen Binärdatei, fremde Modelle und Medien werden nicht mitgeliefert. Ein Bestand kommerzieller Filmzeitachsen wird nicht mitgeliefert.
+
+Die optionalen Gesichtsmodelle werden vom Einrichtungsskript aus dem OpenCV Zoo geladen und unterliegen eigenen Lizenzen: YuNet unter MIT, SFace unter Apache-2.0. Sie sind nicht Bestandteil der Smart-X-Ray-Archive. Die fiktive Beispieldatei ist als CC0-1.0 gekennzeichnet. Die Rechte an Medien, Metadaten, Porträts und einzelnen Datensätzen sind gesondert zu prüfen.
