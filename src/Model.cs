@@ -21,7 +21,7 @@ public sealed record Entry(string Key, string Name, string? Role, string? Origin
     string? ImageId, string? CharacterImageId, string Source, double? Confidence,
     string? OriginalSource, string? DubSource);
 public sealed record Result(string ItemId, bool InScene, long StartMs, long EndMs, string Language,
-    string Edition, Entry[] Entries, bool Tmdb = false);
+    string Edition, Entry[] Entries, bool Tmdb = false, bool Estimated = false);
 
 public static class Languages
 {

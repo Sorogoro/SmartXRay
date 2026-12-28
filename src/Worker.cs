@@ -34,8 +34,15 @@ public sealed class Worker(Store store, Catalog catalog, Central central, ISessi
         // A revoked written-permission attestation takes effect only after a restart because
         // it lives in the process environment. Drop old TMDB-extra estimates in that case;
         // admin settings changes already reset faces while the process is running.
-        if (!(Plugin.Options.FaceTmdbReferences && FaceReferenceSources.TmdbPermitted() && tmdb.Configured))
-            store.DiscardTmdbExtraFaces();
+        // The display cache may only feed TMDB-only candidates while display enrichment is on.
+        // The face-reference gate must also be fully open for those extras. Extra hits from the
+        // display cache are never valid when either gate is closed.
+        bool tmdbFaceGate = Plugin.Options.FaceTmdbReferences && FaceReferenceSources.TmdbPermitted() && tmdb.Configured;
+        if (!Plugin.Options.Tmdb || !tmdbFaceGate) store.DiscardTmdbExtraFaces();
+        // The environment attestation can only be revoked across a restart. Remove completed
+        // estimates whose recorded reference sources are no longer allowed before serving them.
+        faces.PurgeDisabledSources();
+        faces.Maintenance(force: true);
         var lastWindow = new Dictionary<Guid,long>();
         try
         {
@@ -45,6 +52,7 @@ public sealed class Worker(Store store, Catalog catalog, Central central, ISessi
                 try
                 {
                     faces.Reap(Plugin.Options is {Enabled:true,FaceRecognition:true});
+                    faces.Maintenance();
                     tmdb.Maintenance();
                     if (Plugin.Options.Enabled)
                     {

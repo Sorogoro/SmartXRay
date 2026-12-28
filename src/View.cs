@@ -109,6 +109,6 @@ public sealed class SceneView
             : _credits.Values.Select(c => Describe(c, null)).ToArray();
         return new(m.Id, scene.Length > 0, index >= 0 ? _edges[index] : 0,
             ms.HasValue && index + 1 < _edges.Length ? Math.Min(m.DurationMs, _edges[index + 1]) : m.DurationMs,
-            lang, _edition, entries, entries.Any(e => e.CharacterImageId == "tmdb"));
+            lang, _edition, entries, entries.Any(e => e.CharacterImageId == "tmdb"), _estimates && scene.Length > 0);
     }
 }

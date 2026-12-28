@@ -207,7 +207,7 @@ public class TmdbFaceReferenceTests
         rig.Images.Add(guid, tmdb: 7);
         rig.Env = RefData.TmdbEnv;
         var media = RefData.Media("A", [RefData.LocalActor("Anna", guid, "Heldin")]);
-        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+        var settings = new Settings { Tmdb = true, FaceJellyfinReferences = false, FaceTmdbReferences = true };
 
         var (saved, skipped) = await rig.Refs.FetchTmdbAsync(media, settings);
         Assert.Equal(6, saved);
@@ -333,7 +333,7 @@ public class TmdbFaceReferenceTests
             new TmdbCredit(3, "E1", "Gast", "/e1.jpg", 0),
             new TmdbCredit(4, "E2", "Gast", "/e2.jpg", 1)
         ]), RefData.Clock);
-        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+        var settings = new Settings { Tmdb = true, FaceJellyfinReferences = false, FaceTmdbReferences = true };
         await RefData.Upload(rig, "tmdb:1", "L1", RefData.Jpeg(50)); // local actor with a reference
         await RefData.Upload(rig, "tmdb:3", "E1", RefData.Jpeg(51)); // TMDB extra with a reference
 
@@ -413,5 +413,202 @@ public class TmdbFaceReferenceTests
         Assert.Equal(6, Directory.GetFiles(rig.Box.References).Length);
         Assert.Equal(12, imageRequests);
         Assert.Equal(14, rig.Handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task FetchTmdbAsync_EmptyFirstBatch_RotatesToLaterCandidates()
+    {
+        var listingOrder = new List<int>();
+        using var rig = new RefRig(req =>
+        {
+            var uri = req.RequestUri!;
+            var segments = uri.AbsolutePath.Split('/');
+            if (segments.Length == 5 && segments[2] == "person" && segments[4] == "images")
+            {
+                var id = int.Parse(segments[3], CultureInfo.InvariantCulture);
+                listingOrder.Add(id);
+                return Listing(id <= 16 ? Profiles() : Profiles($"/p{id}.jpg"));
+            }
+            var index = int.Parse(Path.GetFileNameWithoutExtension(uri.AbsolutePath)[1..], CultureInfo.InvariantCulture);
+            return Image(RefData.Jpeg((byte)index, 9));
+        });
+        var people = Enumerable.Range(1, 20).Select(RefData.Person).ToArray();
+        for (int i = 0; i < people.Length; i++) rig.Images.Add(people[i], tmdb: i + 1);
+        rig.Env = RefData.TmdbEnv;
+        var media = RefData.Media("rotate", people.Select((p, i) => RefData.LocalActor($"A{i}", p, "Rolle")).ToArray());
+        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+
+        // The first 16 candidates have no TMDB portrait. They must be recorded with a cooldown
+        // so that the next click reaches candidates 17-20 instead of contacting 1-16 forever.
+        var first = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(0, first.Saved);
+        Assert.Equal(16, first.Contacted);
+        Assert.Equal(20, first.Skipped);
+        Assert.Equal(16, first.Waiting);
+        Assert.Equal(rig.Now + 24 * 60 * 60, first.RetryAfter);
+        Assert.Equal(Enumerable.Range(1, 16), listingOrder);
+        Assert.DoesNotContain(rig.Handler.Requests, r => r.RequestUri!.Host == "image.tmdb.org");
+        Assert.Equal(16, rig.Store.FaceFetches().Length);
+        Assert.All(Enumerable.Range(1, 16), id => Assert.Equal(0, rig.Store.FaceFetch($"tmdb:{id}")!.Profiles));
+
+        var second = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(4, second.Saved);
+        Assert.Equal(4, second.Contacted);
+        Assert.Equal(0, second.Skipped);
+        Assert.Equal(16, second.Waiting);
+        Assert.Equal(Enumerable.Range(17, 4), listingOrder.Skip(16));
+        Assert.Equal(4, Enumerable.Range(17, 4).Count(id => rig.Store.FaceReferences($"tmdb:{id}").Length == 1));
+
+        // Immediate third click contacts nobody and reports the cooldown instead of hammering TMDB.
+        var before = rig.Handler.Requests.Count;
+        var third = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(0, third.Contacted);
+        Assert.Equal(0, third.Saved);
+        Assert.Equal(16, third.Waiting);
+        Assert.Equal(before, rig.Handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task FetchTmdbAsync_PartialGallery_IsToppedUpAfterShortRetry()
+    {
+        int listings = 0;
+        using var rig = new RefRig(req =>
+        {
+            var uri = req.RequestUri!;
+            if (uri.AbsolutePath == "/3/person/7/images")
+            {
+                listings++;
+                return Listing(Profiles(Enumerable.Range(1, 6).Select(i => $"/p{i}.jpg").ToArray()));
+            }
+            var index = int.Parse(Path.GetFileNameWithoutExtension(uri.AbsolutePath)[1..], CultureInfo.InvariantCulture);
+            // The first download attempt fails for four of the six images. The actor must not be
+            // treated as "complete" with only two of six references.
+            if (listings == 1 && index > 2) return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            return Image(RefData.Jpeg((byte)(index + 10), 11));
+        });
+        var guid = RefData.Person(1);
+        rig.Images.Add(guid, tmdb: 7);
+        rig.Env = RefData.TmdbEnv;
+        var media = RefData.Media("partial", [RefData.LocalActor("Anna", guid, "Heldin")]);
+        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+
+        var first = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(2, first.Saved);
+        Assert.Equal(1, first.Contacted);
+        Assert.Equal(1, first.Waiting);
+        Assert.Equal(rig.Now + 60 * 60, first.RetryAfter);
+        Assert.Equal(2, rig.Store.FaceReferences("tmdb:7").Length);
+        Assert.Equal(6, rig.Store.FaceFetch("tmdb:7")!.Profiles);
+        var requests = rig.Handler.Requests.Count;
+
+        // No immediate hammering while the short cooldown is active.
+        var blocked = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(0, blocked.Contacted);
+        Assert.Equal(1, blocked.Waiting);
+        Assert.Equal(requests, rig.Handler.Requests.Count);
+
+        rig.Now += 60 * 60 + 1;
+        var second = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(4, second.Saved);
+        Assert.Equal(1, second.Contacted);
+        Assert.Equal(0, second.Skipped);
+        Assert.Equal(6, rig.Store.FaceReferences("tmdb:7").Length);
+        Assert.Equal(6, Directory.GetFiles(rig.Box.References).Length);
+        var complete = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(0, complete.Contacted);
+        Assert.Equal(0, complete.Skipped);
+    }
+
+    [Fact]
+    public async Task FetchFaceImages_CorrectedKey_IsTriedAfterRestartWithoutWaitingForOldBackoff()
+    {
+        int phase = 0;
+        using var rig = new RefRig(req =>
+        {
+            var uri = req.RequestUri!;
+            if (uri.AbsolutePath == "/3/person/7/images")
+            {
+                if (phase == 0) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+                return Listing(Profiles("/p1.jpg"));
+            }
+            return Image(RefData.Jpeg(1, 12));
+        });
+        rig.Env = name => name switch
+        {
+            FaceReferenceSources.TmdbPermissionVariable => "1",
+            "SMARTXRAY_TMDB_KEY" => new string('a', 32),
+            _ => null
+        };
+        var first = await rig.Tmdb.FetchFaceImagesDetailedAsync(7, default);
+        Assert.Equal(TmdbFaceFetchOutcome.Unauthorized, first.Outcome);
+        Assert.NotNull(rig.Store.Tmdb("__auth__"));
+        // The shared auth row is bound to a hash, not to plain key material or only the source name.
+        Assert.DoesNotContain(new string('a', 32), rig.Store.Tmdb("__auth__")!.Doc!, StringComparison.Ordinal);
+        Assert.StartsWith("environment:", rig.Store.Tmdb("__auth__")!.Doc!);
+
+        phase = 1;
+        rig.Env = name => name switch
+        {
+            FaceReferenceSources.TmdbPermissionVariable => "1",
+            "SMARTXRAY_TMDB_KEY" => new string('b', 32),
+            _ => null
+        };
+        using var corrected = new Tmdb(rig.Store, rig.Box.Data, rig.Box.Plugins, new RefLog<Tmdb>(), rig.Handler,
+            name => rig.Env(name), () => rig.Now);
+        var images = await corrected.FetchFaceImagesAsync(7, default);
+        Assert.Single(images);
+        Assert.Equal(3, rig.Handler.Requests.Count); // old 401, new listing, new image
+    }
+
+    [Fact]
+    public async Task FetchTmdbAsync_UnauthorizedDoesNotAddPerActorCooldownAfterKeyCorrection()
+    {
+        int phase = 0;
+        using var rig = new RefRig(req =>
+        {
+            var uri = req.RequestUri!;
+            if (uri.AbsolutePath == "/3/person/7/images")
+            {
+                phase++;
+                if (phase == 1) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+                return Listing(Profiles("/p1.jpg", "/p2.jpg"));
+            }
+            var index = int.Parse(Path.GetFileNameWithoutExtension(uri.AbsolutePath)[1..], CultureInfo.InvariantCulture);
+            return Image(RefData.Jpeg((byte)(phase + index), 13));
+        });
+        var guid = RefData.Person(1);
+        rig.Images.Add(guid, tmdb: 7);
+        rig.Env = name => name switch
+        {
+            FaceReferenceSources.TmdbPermissionVariable => "1",
+            "SMARTXRAY_TMDB_KEY" => new string('a', 32),
+            _ => null
+        };
+        var media = RefData.Media("keyfix", [RefData.LocalActor("Anna", guid, "Heldin")]);
+        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+
+        var failed = await rig.Refs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(0, failed.Saved);
+        Assert.Equal(1, failed.Contacted);
+        Assert.Equal(0, failed.Waiting);
+        var state = rig.Store.FaceFetch("tmdb:7")!;
+        Assert.Equal(0, state.RetryAfter);
+        Assert.Equal(-1, state.Profiles);
+
+        // Simulate a restart with a corrected key: the shared auth row belongs to the old
+        // fingerprint, and the per-actor state must not introduce a second 24-hour block.
+        rig.Env = name => name switch
+        {
+            FaceReferenceSources.TmdbPermissionVariable => "1",
+            "SMARTXRAY_TMDB_KEY" => new string('b', 32),
+            _ => null
+        };
+        using var correctedTmdb = new Tmdb(rig.Store, rig.Box.Data, rig.Box.Plugins, new RefLog<Tmdb>(),
+            rig.Handler, name => rig.Env(name), () => rig.Now);
+        var correctedRefs = new FaceReferences(rig.Store, rig.Box.Data, rig.Source, correctedTmdb,
+            new RefLog<FaceReferences>(), name => rig.Env(name), () => rig.Now);
+        var fixedResult = await correctedRefs.FetchTmdbDetailedAsync(media, settings);
+        Assert.Equal(2, fixedResult.Saved);
+        Assert.Equal(2, rig.Store.FaceReferences("tmdb:7").Length);
     }
 }

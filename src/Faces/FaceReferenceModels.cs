@@ -16,9 +16,17 @@ public sealed record FaceActorInfo(
     string? JellyfinId, int? TmdbId, bool InJellyfin, bool InTmdb,
     string[] Sources, FaceRefInfo[] References, string[] Gaps);
 
+/// <summary>
+/// Completed and pending local face windows of one title. Contains counters, a start offset and
+/// the source label of the last result only; no image, embedding, path or free-form text.
+/// </summary>
+public sealed record FaceWindowSummary(
+    int Pending, int Completed, int WithMatches, long? LastStartMs, int LastMatches, string? LastSource,
+    string? LastOutcome, int? LastReferenceCount, int? LastReferenceTotal, int? LastUsableFrames, int? LastFrameTotal);
+
 public sealed record FaceReferenceView(
     string ItemId, bool JellyfinEnabled, bool TmdbEnabled, bool TmdbPermitted, bool TmdbConfigured,
-    int MaxReferencesPerActor, FaceActorInfo[] Actors);
+    int MaxReferencesPerActor, FaceActorInfo[] Actors, FaceWindowSummary Windows);
 
 /// <summary>Operator upload. The image is base64 encoded and the rights flag is mandatory.</summary>
 public sealed record FaceUpload(string Name, string? Note, string? Image, bool RightsConfirmed);
@@ -56,6 +64,8 @@ public static class FaceReferenceSources
         public const string TmdbDisabled = "tmdb_disabled";
         public const string TmdbPermission = "tmdb_permission";
         public const string TmdbKeyMissing = "tmdb_key_missing";
+        public const string TmdbNotFetched = "tmdb_not_fetched";
+        public const string TmdbFetchPending = "tmdb_fetch_pending";
         public const string TmdbImageMissing = "tmdb_image_missing";
     }
 }

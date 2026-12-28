@@ -84,6 +84,12 @@ public enum FaceUploadStatus { Saved, Invalid, RightsRequired, TooLarge, TooMany
 public sealed record FaceUploadResult(FaceUploadStatus Status, FaceRefInfo? Reference = null);
 
 /// <summary>
+/// Summary of one explicit TMDB reference fetch. RetryAfter is an absolute UTC epoch second
+/// (0 when no cooldown exists) and never contains any key, image or file path.
+/// </summary>
+public sealed record FaceFetchResult(int Saved, int Skipped, int Contacted, int Waiting, long RetryAfter);
+
+/// <summary>
 /// Resolves the reference images of a title, manages operator uploads and explicitly fetches
 /// TMDB face references. It never touches TMDB HTTP for candidates or analysis; only
 /// <see cref="FetchTmdbAsync"/> may download TMDB images and only when every gate is open.
@@ -91,6 +97,9 @@ public sealed record FaceUploadResult(FaceUploadStatus Status, FaceRefInfo? Refe
 public sealed class FaceReferences
 {
     private const int TmdbFetchPeoplePerCall = 16;
+    private const long TmdbFetchRetryEmptySeconds = 24L * 60 * 60;
+    private const long TmdbFetchRetryTransientSeconds = 60L * 60;
+    private static readonly TimeSpan TmdbFetchCallBudget = TimeSpan.FromSeconds(60);
 
     private static readonly Regex ManagedFileName = new(@"^[0-9a-f]{32}\.(?:jpg|png|webp)$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -103,6 +112,7 @@ public sealed class FaceReferences
     private readonly string _legacyDir;
     private readonly Func<string, string?> _env;
     private readonly Func<long> _now;
+    private long _lastMaintenance;
 
     public FaceReferences(Store store, ILibraryManager library, IApplicationPaths paths, Tmdb tmdb, ILogger<FaceReferences> log)
         : this(store, paths.DataPath, new JellyfinFaceImageSource(library), tmdb, log) { }
@@ -178,7 +188,7 @@ public sealed class FaceReferences
         rows.Select(r => r.Source).Distinct().OrderBy(SourcePriority).ToArray();
 
     private static string[] GapsFor(bool inJellyfin, bool inTmdb, bool jellyfinEnabled, bool tmdbEnabled,
-        bool tmdbPermission, bool tmdbConfigured)
+        bool tmdbPermission, bool tmdbConfigured, bool tmdbActive, FaceFetchState? fetch, int tmdbReferences)
     {
         // Gaps are returned only when no usable reference exists. Only sources that could
         // actually supply this actor are explained: Jellyfin gaps for local actors, TMDB gaps
@@ -191,7 +201,11 @@ public sealed class FaceReferences
             if (!tmdbEnabled) gaps.Add(FaceReferenceSources.Gaps.TmdbDisabled);
             else if (!tmdbPermission) gaps.Add(FaceReferenceSources.Gaps.TmdbPermission);
             else if (!tmdbConfigured) gaps.Add(FaceReferenceSources.Gaps.TmdbKeyMissing);
-            else gaps.Add(FaceReferenceSources.Gaps.TmdbImageMissing);
+            else if (!tmdbActive) gaps.Add(FaceReferenceSources.Gaps.TmdbDisabled);
+            else if (tmdbReferences > 0) gaps.Add(FaceReferenceSources.Gaps.TmdbFetchPending);
+            else if (fetch == null) gaps.Add(FaceReferenceSources.Gaps.TmdbNotFetched);
+            else if (fetch.Profiles == 0) gaps.Add(FaceReferenceSources.Gaps.TmdbImageMissing);
+            else gaps.Add(FaceReferenceSources.Gaps.TmdbFetchPending);
         }
         return gaps.ToArray();
     }
@@ -288,7 +302,7 @@ public sealed class FaceReferences
         foreach (var credit in media.Cast) localNames.Add(TmdbJson.NormalizeName(credit.Name));
         var localTmdb = new HashSet<int>();
         foreach (var actor in actors) if (actor.TmdbId is int id) localTmdb.Add(id);
-        if (tmdbActive && _store.TmdbCredits(media.TmdbKey, now) is { Length: > 0 } display)
+        if (tmdbActive && settings.Tmdb && _store.TmdbCredits(media.TmdbKey, now) is { Length: > 0 } display)
         {
             var pairs = new HashSet<(string Name, string? Role)>();
             foreach (var extra in display)
@@ -336,8 +350,11 @@ public sealed class FaceReferences
             var usable = rows.Where(r => SourceUsable(r.Source, jellyfinEnabled, tmdbActive))
                 .OrderBy(r => SourcePriority(r.Source)).ThenBy(r => r.Id).ToList();
             actor.Refs = usable;
+            var fetch = actor.TmdbId is int ? _store.FaceFetch(actor.Identity) : null;
+            var tmdbReferences = actor.TmdbId is int
+                ? _store.FaceReferenceSourceCount(actor.Identity, FaceReferenceSources.Tmdb, now) : 0;
             actor.Gaps = usable.Count > 0 ? [] : GapsFor(actor.InJellyfin, actor.InTmdb, jellyfinEnabled, tmdbEnabled,
-                tmdbPermission, tmdbConfigured);
+                tmdbPermission, tmdbConfigured, tmdbActive, fetch, tmdbReferences);
         }
         // A newly imported Jellyfin/legacy portrait, an expired reference or a broken row changes
         // the usable references. Only completed windows are stale now; pending/running windows
@@ -384,47 +401,120 @@ public sealed class FaceReferences
         return new FaceReferenceView(media.Id, settings.FaceJellyfinReferences, settings.FaceTmdbReferences,
             FaceReferenceSources.TmdbPermitted(_env), _tmdb.Configured, FaceReferenceSources.MaxReferencesPerActor,
             actors.Select(a => new FaceActorInfo(a.Identity, a.Name, a.Role, a.Key, a.JellyfinId, a.TmdbId,
-                a.InJellyfin, a.InTmdb, SourceLabels(a.Refs), a.Refs.Select(RefInfo).ToArray(), a.Gaps)).ToArray());
+                a.InJellyfin, a.InTmdb, SourceLabels(a.Refs), a.Refs.Select(RefInfo).ToArray(), a.Gaps)).ToArray(),
+            _store.FaceWindowSummary(media.Id));
     }
 
     /// <summary>
-    /// Explicit TMDB fetch for missing references. Returns (0, 0) without any HTTP unless
-    /// settings, environment attestation and a key are all present. At most 16 candidates with
-    /// a TMDB id and without a valid TMDB reference are contacted per call: actors without any
-    /// usable reference first, then local cast, then TMDB extras, in candidate order.
+    /// Explicit TMDB fetch for missing or incomplete references. Returns (0, 0) without any HTTP
+    /// unless settings, environment attestation and a key are all present. At most 16 eligible
+    /// candidates with a TMDB id are contacted per call. A persistent per-identity attempt state
+    /// rotates failed/empty candidates out of the next 16 so later candidates are reached, and
+    /// lets a partially downloaded gallery be topped up after its short retry window.
     /// </summary>
     public async Task<(int Saved, int Skipped)> FetchTmdbAsync(Media media, Settings settings, CancellationToken ct = default)
     {
-        if (!TmdbPermittedFor(settings)) return (0, 0);
+        var result = await FetchTmdbDetailedAsync(media, settings, ct).ConfigureAwait(false);
+        return (result.Saved, result.Skipped);
+    }
+
+    /// <summary>
+    /// Same as <see cref="FetchTmdbAsync"/> but returns the full operator-facing summary.
+    /// The call has an overall 60 s budget in addition to the per-person and per-image limits.
+    /// </summary>
+    public async Task<FaceFetchResult> FetchTmdbDetailedAsync(Media media, Settings settings, CancellationToken ct = default)
+    {
+        if (!TmdbPermittedFor(settings)) return new(0, 0, 0, 0, 0);
         var now = _now();
         var actors = await ResolveAsync(media, settings, ct).ConfigureAwait(false);
-        // Eligible are candidates with a TMDB id, without a valid TMDB reference and with a free
-        // slot. The stable ordering below picks the 16 most useful ones for this call.
-        var eligible = actors
-            .Where(a => a.TmdbId is int && !a.Refs.Any(r => r.Source == FaceReferenceSources.Tmdb) &&
-                _store.FaceReferenceCount(a.Identity, now) < FaceReferenceSources.MaxReferencesPerActor)
-            .OrderBy(a => a.Refs.Count == 0 ? 0 : 1)
-            .ThenBy(a => a.InJellyfin ? 0 : 1)
+        var eligible = new List<(ActorState Actor, FaceFetchState? State, int Index)>();
+        int waiting = 0;
+        long nextRetry = 0;
+        for (int index = 0; index < actors.Count; index++)
+        {
+            var actor = actors[index];
+            if (actor.TmdbId is not int) continue;
+            // A full identity or a complete TMDB gallery is not part of the fetch. Actors with
+            // operator/Jellyfin references remain eligible while a TMDB top-up still fits.
+            if (_store.FaceReferenceCount(actor.Identity, now) >= FaceReferenceSources.MaxReferencesPerActor) continue;
+            int tmdbCount = _store.FaceReferenceSourceCount(actor.Identity, FaceReferenceSources.Tmdb, now);
+            if (tmdbCount >= 6) continue;
+            var state = _store.FaceFetch(actor.Identity);
+            bool needed = true;
+            bool ready = true;
+            if (state != null)
+            {
+                if (state.Profiles < 0)
+                {
+                    ready = now >= state.RetryAfter;
+                }
+                else if (state.Profiles == 0)
+                {
+                    // Empty gallery: retry after the cooldown. Keeping needed=true lets the
+                    // waiting/next-retry summary explain why this actor is not contacted now.
+                    ready = now >= state.RetryAfter;
+                }
+                else
+                {
+                    int target = Math.Min(6, state.Profiles);
+                    if (tmdbCount < target)
+                    {
+                        ready = now >= state.RetryAfter;
+                    }
+                    else
+                    {
+                        // The advertised gallery is complete for this identity. No automatic
+                        // periodic refresh: deleting references or expiry makes it eligible again.
+                        needed = false;
+                    }
+                }
+            }
+            if (!needed) continue;
+            if (!ready)
+            {
+                waiting++;
+                if (state is { RetryAfter: > 0 } && (nextRetry == 0 || state.RetryAfter < nextRetry))
+                    nextRetry = state.RetryAfter;
+                continue;
+            }
+            eligible.Add((actor, state, index));
+        }
+        var ordered = eligible
+            .OrderBy(x => x.Actor.Refs.Count == 0 ? 0 : 1)
+            .ThenBy(x => x.State == null ? 0 : 1)
+            .ThenBy(x => x.Actor.InJellyfin ? 0 : 1)
+            .ThenBy(x => x.State?.LastAttempt ?? 0)
+            .ThenBy(x => x.Index)
             .ToList();
-        var pending = eligible.Take(TmdbFetchPeoplePerCall).ToList();
-        int saved = 0, savedActors = 0;
-        foreach (var actor in pending)
+        var pending = ordered.Take(TmdbFetchPeoplePerCall).ToList();
+        int saved = 0, savedActors = 0, contacted = 0;
+        using var callBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        callBudget.CancelAfter(TmdbFetchCallBudget);
+        foreach (var (actor, _, _) in pending)
         {
             if (actor.TmdbId is not int personId) continue;
             ct.ThrowIfCancellationRequested();
-            TmdbFaceImage[] images;
+            if (callBudget.IsCancellationRequested) break;
+            TmdbFaceFetch fetch;
             try
             {
-                images = await _tmdb.FetchFaceImagesAsync(personId, ct).ConfigureAwait(false);
+                fetch = await _tmdb.FetchFaceImagesDetailedAsync(personId, callBudget.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException)
+            {
+                // The whole admin call reached its overall budget; leave this candidate for
+                // the next click without recording it as a failed personal attempt.
+                break;
+            }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 _log.LogWarning("Smart X-Ray TMDB face image request failed ({Type})", ex.GetType().Name);
-                images = [];
+                fetch = new([], 0, TmdbFaceFetchOutcome.Failed);
             }
+            contacted++;
             int added = 0;
-            foreach (var image in images)
+            foreach (var image in fetch.Images)
             {
                 if (_store.FaceReferenceCount(actor.Identity, now) >= FaceReferenceSources.MaxReferencesPerActor) break;
                 try
@@ -444,13 +534,56 @@ public sealed class FaceReferences
                 saved += added;
                 savedActors++;
             }
+
+            // Persist why this identity is (not) eligible next time. A successful complete
+            // gallery needs no retry. Empty galleries wait 24 h, incomplete image downloads retry
+            // after an hour, and transport/auth errors keep the existing shared auth backoff.
+            // No key, path or image data is stored here.
+            int? profiles = null;
+            long retry = 0;
+            switch (fetch.Outcome)
+            {
+                case TmdbFaceFetchOutcome.Ok:
+                    profiles = fetch.Profiles;
+                    int desired = Math.Min(6, fetch.Profiles);
+                    if (fetch.Profiles == 0) retry = now + TmdbFetchRetryEmptySeconds;
+                    else if (fetch.Images.Length < desired) retry = now + TmdbFetchRetryTransientSeconds;
+                    break;
+                case TmdbFaceFetchOutcome.NotFound:
+                    profiles = 0;
+                    retry = now + TmdbFetchRetryEmptySeconds;
+                    break;
+                case TmdbFaceFetchOutcome.Unauthorized:
+                    // The shared __auth__ row already blocks the whole TMDB path for 24 h.
+                    // Do not add a second per-person cooldown: a corrected key (different
+                    // fingerprint) must make this actor eligible immediately after restart.
+                    retry = 0;
+                    break;
+                case TmdbFaceFetchOutcome.Unavailable:
+                    retry = now + (long)Math.Ceiling((fetch.RetryAfter ?? TimeSpan.FromSeconds(60)).TotalSeconds);
+                    break;
+                case TmdbFaceFetchOutcome.Failed:
+                case TmdbFaceFetchOutcome.NoKey:
+                    retry = now + TmdbFetchRetryTransientSeconds;
+                    break;
+            }
+            _store.SaveFaceFetch(actor.Identity, now, profiles, added, retry);
+            if (retry > now)
+            {
+                waiting++;
+                if (nextRetry == 0 || retry < nextRetry) nextRetry = retry;
+            }
+            // Stop on transport, rate-limit or credential problems so one bad response does not
+            // turn into 16 failed listings. Empty/not-found answers are per-person and rotate.
+            if (fetch.Outcome is TmdbFaceFetchOutcome.Unauthorized or TmdbFaceFetchOutcome.Unavailable
+                or TmdbFaceFetchOutcome.Failed or TmdbFaceFetchOutcome.NoKey) break;
         }
-        // skipped counts eligible candidates for which this call stored no new TMDB image:
+        // skipped counts currently eligible candidates for which this call stored no new image:
         // beyond the 16-per-call cap, no image available, a full identity or a storage failure.
-        // Candidates without a TMDB id or with a complete TMDB reference are not part of the fetch.
-        var skipped = eligible.Count - savedActors;
+        // Candidates without a TMDB id or with a complete gallery are not part of the fetch.
+        var skipped = ordered.Count - savedActors;
         if (saved > 0) Reset();
-        return (saved, skipped);
+        return new(saved, skipped, contacted, waiting, nextRetry);
     }
 
     /// <summary>
@@ -515,6 +648,7 @@ public sealed class FaceReferences
         var removed = _store.RemoveFaceReference(normalized, id);
         if (removed == null) return false;
         TryDeleteManagedFile(removed.FileName);
+        if (removed.Source == FaceReferenceSources.Tmdb) _store.ClearFaceFetch(normalized);
         Reset();
         return true;
     }
@@ -533,6 +667,7 @@ public sealed class FaceReferences
     {
         var rows = _store.RemoveFaceReferencesBySource(FaceReferenceSources.Tmdb);
         foreach (var row in rows) TryDeleteManagedFile(row.FileName);
+        _store.ClearAllFaceFetches();
         if (rows.Length > 0) Reset();
         return rows.Length;
     }
@@ -542,6 +677,22 @@ public sealed class FaceReferences
         var removed = _store.PurgeExpiredFaceReferences(now);
         foreach (var row in removed) TryDeleteManagedFile(row.FileName);
         return removed.Length > 0;
+    }
+
+    /// <summary>
+    /// Background/startup maintenance for the 150-day reference lifetime. The worker calls this
+    /// even while no title is opened, so expired TMDB images cannot remain on disk indefinitely.
+    /// Throttled to once per ten minutes unless <paramref name="force"/> is set at startup.
+    /// </summary>
+    public bool Maintenance(bool force = false)
+    {
+        var now = _now();
+        if (!force && _lastMaintenance != 0 && now >= _lastMaintenance && now - _lastMaintenance < 600)
+            return false;
+        _lastMaintenance = now;
+        if (!CleanupExpired(now)) return false;
+        _store.DiscardCompletedFaces();
+        return true;
     }
 
     private string ManagedPath(FaceReferenceRow row) => Path.Combine(_referencesDir, row.FileName);

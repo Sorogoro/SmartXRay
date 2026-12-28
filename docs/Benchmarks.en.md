@@ -1,10 +1,10 @@
 **English** · [Deutsch](Benchmarks.md) · [Back to README](../README.md)
 
-# Benchmark measurements for Smart X-Ray 0.4.0.0
+# Benchmark measurements for Smart X-Ray 0.4.1.0
 
 **When a timeline already exists, FFmpeg and face recognition stay off.** The most important performance gain is the work that is skipped. The measurements so far do not demonstrate a general speedup of recognition. The comparison programs perform different work steps and test the assignment with known data.
 
-The measurements in this document were taken without model inference, without the optional local face recognition available since 0.2.0, without the optional TMDB display available since 0.3.0.0, and without the optional reference management available since 0.4.0.0. They describe display, storage, and image anchor preparation, not face recognition, TMDB requests, or the resolution, loading, and embedding of reference images. No measurement of CPU time, memory, latency, or accuracy for these features is available.
+The measurements in this document were taken without model inference, without the optional local face recognition available since 0.2.0, without the optional TMDB display available since 0.3.0.0, and without the optional reference management available since 0.4.0.0. They describe display, storage, and image anchor preparation, not face recognition, TMDB requests, or the resolution, loading, and embedding of reference images. No measurement of CPU time, memory, latency, or accuracy for these features is available. This also applies to the 0.4.1.0 follow-up: fetch state, rotation, cooldowns, top-up, provenance trail, finding diagnostics, and periodic cleanup are technically tested but not measured.
 
 ## Comparison on the same dataset
 
@@ -36,10 +36,11 @@ For the reference acquisition expanded in 0.4.0.0 and the multi-reference matchi
 - resolving the references per title (grouping the cast by actor, loading the display credits, merging the sources),
 - locating Jellyfin person images for the first time via `ILibraryManager.ConvertImageToLocal`, including the copy under `<DataPath>/smart-xray/references/`,
 - hashing, atomic writing, and validation of reference images up to 8 MiB in size, queries to the `face_references` table, or the cleanup of expired TMDB references,
-- the explicit TMDB reference fetch (`/person/{id}/images`, up to 6 images `h632` per person, up to 16 candidates per call, 30-second budget) and its network latency,
+- the explicit TMDB reference fetch (`/person/{id}/images`, up to 6 images `h632` per person, up to 16 candidates per call, 30 s per person and 60 s per call) and its network latency,
 - the worker with up to 64 reference images from up to 64 actors, the round-robin distribution, the maximum aggregation per actor, or the additional embedding time compared with a single portrait.
+- the fetch rotation, cooldowns (24 h for empty/404 galleries, 1 h for incomplete downloads), top-up after partial fetches, the background run for 150-day cleanup (about every ten minutes), the provenance trail, and the finding diagnostics (a small JSON per window) added in 0.4.1.0. The diagnostics show whether reference images were usable and whether observations for confirmation were missing; they are not an accuracy measurement.
 
-For a later measurement, window duration, CPU time and memory of the entire process tree at 1, 8, 32, and 64 reference images, the number of usable reference images per actor, the number of recognized appearances, and precision and recall on annotated titles would need to be recorded—in each case with and without a TMDB source and with cold and warm reference storage. The tests for reference management demonstrate technical properties (migration, permissions, limits, approval gates, invalidation), not runtime or accuracy. [Gesichter.en.md](Gesichter.en.md) · [TMDB.en.md](TMDB.en.md)
+For a later measurement, window duration, CPU time and memory of the entire process tree at 1, 8, 32, and 64 reference images, the number of usable reference images per actor, the number of recognized appearances, and precision and recall on annotated titles would need to be recorded—in each case with and without a TMDB source and with cold and warm reference storage. The tests for reference management demonstrate technical properties (migration, permissions, limits, gate and self-attestation rules, invalidation), not runtime or accuracy. [Gesichter.en.md](Gesichter.en.md) · [TMDB.en.md](TMDB.en.md)
 
 ## TMDB display
 

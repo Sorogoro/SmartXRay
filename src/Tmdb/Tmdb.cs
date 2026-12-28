@@ -151,15 +151,23 @@ public sealed partial class Tmdb : IDisposable
 
     private void TrackKey(Secret key)
     {
-        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.Source + ":" + key.Value)));
+        var fingerprint = AuthFingerprint(key);
         if (_lastKeyFingerprint != null && _lastKeyFingerprint != fingerprint) _store.ClearTmdbAuth();
         _lastKeyFingerprint = fingerprint;
     }
 
+    /// <summary>
+    /// Stored in the shared auth row instead of the key. It binds a 24-hour backoff to the exact
+    /// credential and source, so a corrected key is tried after a restart without waiting 24 h.
+    /// The hash is not reversible but still treated as server-only metadata; no key material is stored.
+    /// </summary>
+    private static string AuthFingerprint(Secret key) =>
+        key.Source + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.Source + ":" + key.Value)));
+
     private bool AuthInvalid(Secret key)
     {
         var row = _store.Tmdb("__auth__");
-        return row is { State: "auth" } && _now() < row.NextAttempt && row.Doc == key.Source;
+        return row is { State: "auth" } && _now() < row.NextAttempt && row.Doc == AuthFingerprint(key);
     }
 
     /// <summary>
@@ -224,7 +232,7 @@ public sealed partial class Tmdb : IDisposable
 
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            _store.SaveTmdbAuth(secret.Source, now, now + AuthBackoffSeconds);
+            _store.SaveTmdbAuth(AuthFingerprint(secret), now, now + AuthBackoffSeconds);
             _log.LogWarning("Smart X-Ray TMDB authentication rejected");
             return;
         }
@@ -329,7 +337,7 @@ public sealed partial class Tmdb : IDisposable
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                _store.SaveTmdbAuth(secret.Source, now, now + AuthBackoffSeconds);
+                _store.SaveTmdbAuth(AuthFingerprint(secret), now, now + AuthBackoffSeconds);
                 _log.LogWarning("Smart X-Ray TMDB authentication rejected");
                 return cached;
             }

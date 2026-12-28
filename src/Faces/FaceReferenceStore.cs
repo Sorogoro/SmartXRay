@@ -41,7 +41,7 @@ public sealed partial class Store
               rights TEXT NOT NULL,
               note TEXT NULL);
             CREATE INDEX IF NOT EXISTS by_face_reference_identity ON face_references(identity);
-            PRAGMA user_version=4;
+            PRAGMA user_version=5;
             """);
     }
 
@@ -122,6 +122,19 @@ public sealed partial class Store
         {
             using var c = Command("SELECT count(*) FROM face_references WHERE identity=@p0 AND (expires IS NULL OR expires>@p1)",
                 normalized, now ?? Now);
+            return Convert.ToInt32(c.ExecuteScalar());
+        }
+    }
+
+    /// <summary>Number of still-valid references of one identity that come from one source.</summary>
+    public int FaceReferenceSourceCount(string identity, string source, long? now = null)
+    {
+        if (!TryNormalizeFaceIdentity(identity, out var normalized) || FaceReferenceRightsFor(source) == null) return 0;
+        lock (_gate)
+        {
+            using var c = Command(
+                "SELECT count(*) FROM face_references WHERE identity=@p0 AND source=@p1 AND (expires IS NULL OR expires>@p2)",
+                normalized, source, now ?? Now);
             return Convert.ToInt32(c.ExecuteScalar());
         }
     }

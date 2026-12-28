@@ -131,9 +131,9 @@
                         <div class="sxr-ref-options" id="sxr-reference-options">
                             <p class="sxr-hint">Referenzquellen für den Gesichtsabgleich – nur wirksam bei aktivierter Gesichtserkennung.</p>
                             <label class="sxr-option"><input name="faceJellyfinReferences" type="checkbox">Jellyfin-Porträts und Altbestand als Referenzen verwenden
-                                <small>Herkunft nicht verifiziert: Jellyfin-Personenbilder und vorhandene Porträts aus dem Smart-X-Ray-Altbestand können aus fremden Quellen stammen. Der Betreiber prüft die Rechte vor der Nutzung. Die Quelle ist hier abschaltbar.</small></label>
+                                <small>Herkunft nicht verifiziert: Jellyfin-Personenbilder und vorhandene Porträts aus dem Smart-X-Ray-Altbestand können aus fremden Quellen stammen, auch von TMDB. Die TMDB-Gates erfassen diese Quellen nicht; wer solche Bilder als Referenz nutzt, muss die Rechte und die TMDB-Bedingungen selbst prüfen. Die Quelle ist hier abschaltbar.</small></label>
                             <label class="sxr-option"><input name="faceTmdbReferences" type="checkbox">TMDB-Porträts zusätzlich als Referenzen verwenden (Standard: aus)
-                                <small>Nur nach ausdrücklicher schriftlicher TMDB-Freigabe für den biometrischen Abgleich und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1. Ohne beides bleibt die Quelle wirkungslos; es werden keine TMDB-Referenzen geladen. Die TMDB-Anzeige von Besetzung und Porträts bleibt davon unabhängig.</small></label>
+                                <small>Die TMDB-API-Bedingungen untersagen ML/KI-Nutzung und sehen dafür keine Standardfreigabe vor. Nur bei ausdrücklicher schriftlicher Sondervereinbarung mit TMDB außerhalb der Standardbedingungen und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1. Die Software prüft die Vereinbarung nicht; die Variable ist nur die Selbstauskunft des Betreibers. Ohne beides bleibt die Quelle wirkungslos. Die TMDB-Anzeige bleibt davon unabhängig.</small></label>
                         </div>
                         <div class="sxr-grid">
                             <label>Mindestähnlichkeit (Kosinus)<input name="faceThreshold" required type="number" min="0.5" max="0.85" step="any" value="0.55" aria-describedby="sxr-similarity"></label>
@@ -186,11 +186,11 @@
                     <h2 id="sxr-references-title">Gesichtsreferenzen</h2>
                     <button type="button" id="sxr-references-reload" disabled>Liste neu laden</button>
                 </div>
-                <p class="sxr-hint">Referenzbilder sind die Vorlagen für den lokalen Gesichtsabgleich. Ohne nutzbare Referenz erscheint eine Person nicht als Gesichtstreffer. Referenzen allein belegen keine Anwesenheit; geschätzte Treffer benötigen weiterhin zwei bestätigende Beobachtungen.</p>
+                <p class="sxr-hint">Referenzbilder sind die Vorlagen für den lokalen Gesichtsabgleich. Ohne nutzbare Referenz erscheint eine Person nicht als Gesichtstreffer. Die Eignung wird beim Abgleich geprüft: genau ein Gesicht mit ausreichender Detektorkonfidenz und Größe; Gruppen- oder zu kleine Bilder werden übersprungen. Referenzen allein belegen keine Anwesenheit; geschätzte Treffer benötigen weiterhin zwei bestätigende Beobachtungen und eine klare Marge zwischen Schauspielern.</p>
                 <dl class="sxr-ref-sources" aria-label="Quellenstatus der Gesichtsreferenzen">
                     <div><dt>Jellyfin/Altbestand</dt><dd id="sxr-ref-jellyfin">–</dd></div>
                     <div><dt>TMDB-Referenzen</dt><dd id="sxr-ref-tmdb">–</dd></div>
-                    <div><dt>TMDB-Freigabe</dt><dd id="sxr-ref-permission">–</dd></div>
+                    <div><dt>TMDB-Freigabe (Selbstauskunft)</dt><dd id="sxr-ref-permission">–</dd></div>
                     <div><dt>TMDB-Schlüssel</dt><dd id="sxr-ref-key">–</dd></div>
                 </dl>
                 <div class="sxr-inline sxr-actions">
@@ -199,8 +199,9 @@
                     <button type="button" id="sxr-references-reset" disabled>Gesichtsergebnisse verwerfen</button>
                 </div>
                 <p class="sxr-hint" id="sxr-tmdb-load-hint"></p>
-                <p class="sxr-hint" id="sxr-tmdb-delete-hint">„Alle TMDB-Referenzen löschen“ entfernt ausschließlich von TMDB geladene Referenzen (z. B. nach Widerruf der Freigabe). Admin-Uploads und Jellyfin-Porträts bleiben erhalten; der Server setzt alle Gesichtsergebnisse zurück (auch vorgemerkte und laufende Prüfungen). Die Aktion ist auch ohne TMDB-Freigabe möglich.</p>
+                <p class="sxr-hint" id="sxr-tmdb-delete-hint">„Alle TMDB-Referenzen löschen“ entfernt ausschließlich von TMDB geladene Referenzen (z. B. nach Widerruf der Vereinbarung). Admin-Uploads und Jellyfin-Porträts bleiben erhalten; der Server setzt alle Gesichtsergebnisse zurück (auch vorgemerkte und laufende Prüfungen). Die Aktion ist auch ohne TMDB-Selbstauskunft möglich. Bei unklarer Herkunft (z. B. importierte Jellyfin-Bilder oder manuell hochgeladene TMDB-Porträts) können auch diese Referenzen TMDB-Inhalt sein; dann müssen alle Referenzen und Sicherungen entfernt werden.</p>
                 <p role="status" id="sxr-references-result"></p>
+                <p class="sxr-hint" id="sxr-reference-windows" role="status"></p>
                 <div id="sxr-reference-actors"></div>
             </section>
             <form class="sxr-box" id="sxr-import">
@@ -249,7 +250,7 @@
             </p>
             <p class="sxr-hint">Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.</p>
             <p lang="en">This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
-            <p class="sxr-hint">Smart X-Ray ist nicht von TMDB unterstützt oder zertifiziert. TMDB-Daten und -Bilder unterliegen den <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noopener noreferrer">TMDB-API-Bedingungen</a>. Das unveränderte TMDB-Logo stammt von <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer">TMDB Logos &amp; Attribution</a> (Abruf 28.12.2026) und ist lokal eingebettet.</p>
+            <p class="sxr-hint">Smart X-Ray ist nicht von TMDB unterstützt oder zertifiziert. TMDB-Daten und -Bilder unterliegen den <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noopener noreferrer">TMDB-API-Bedingungen</a>, die ML/KI-Nutzung untersagen und dafür keine Standardfreigabe vorsehen. Die TMDB-Referenzquelle ist nur bei einer ausdrücklichen schriftlichen Sondervereinbarung außerhalb dieser Bedingungen vorgesehen; die Software prüft sie nicht. Das unveränderte TMDB-Logo stammt von <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer">TMDB Logos &amp; Attribution</a> (Abruf 28.12.2026) und ist lokal eingebettet.</p>
         </div>
     </section>
 </main>
@@ -297,7 +298,7 @@
         if (!config.enabled || !config.faceRecognition) return 'Aus';
         const jellyfin = config.faceJellyfinReferences === false ? 'Jellyfin/Altbestand aus' : 'Jellyfin/Altbestand an';
         const tmdb = config.faceTmdbReferences !== true ? 'TMDB aus'
-            : !referencePermitted ? 'TMDB wirkungslos (Freigabe fehlt)'
+            : !referencePermitted ? 'TMDB wirkungslos (Selbstauskunft fehlt)'
             : !referenceConfigured ? 'TMDB wirkungslos (Schlüssel fehlt)'
             : 'TMDB an';
         return jellyfin + ' · ' + tmdb;
@@ -352,10 +353,10 @@
         const warning = el('ref-tmdb-warning');
         const prefix = checked ? '' : 'Die Gesichtserkennung ist ausgeschaltet; die Referenzquellen sind derzeit wirkungslos. ';
         if (tmdbReferences && !referencePermitted) {
-            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet, aber die Freigabe fehlt: Die schriftliche TMDB-Freigabe für den biometrischen Abgleich ist nicht bestätigt oder die Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 ist nicht gesetzt. Es werden keine TMDB-Referenzen geladen.';
+            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet, aber die Selbstauskunft fehlt: Die Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 ist nicht gesetzt. Die Software prüft eine schriftliche TMDB-Freigabe nicht. Es werden keine TMDB-Referenzen geladen.';
             warning.hidden = false;
         } else if (tmdbReferences && !referenceConfigured) {
-            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet und freigegeben, aber auf dem Server ist kein TMDB-Schlüssel hinterlegt. Ohne Schlüssel werden keine TMDB-Referenzen geladen.';
+            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet und die Selbstauskunft ist gesetzt, aber auf dem Server ist kein TMDB-Schlüssel hinterlegt. Ohne Schlüssel werden keine TMDB-Referenzen geladen.';
             warning.hidden = false;
         } else {
             warning.textContent = '';
@@ -495,8 +496,10 @@
         jellyfin_disabled: 'Jellyfin-Porträts und Altbestand sind als Quelle ausgeschaltet.',
         jellyfin_image_missing: 'Kein lokales Jellyfin-Porträt und kein Altbestand vorhanden.',
         tmdb_disabled: 'TMDB-Referenzen sind als Quelle ausgeschaltet.',
-        tmdb_permission: 'Keine schriftliche TMDB-Freigabe bestätigt (SMARTXRAY_TMDB_FACE_REFERENCES=1 fehlt).',
+        tmdb_permission: 'Selbstauskunft zur TMDB-Freigabe fehlt (SMARTXRAY_TMDB_FACE_REFERENCES=1 nicht gesetzt).',
         tmdb_key_missing: 'TMDB-Schlüssel fehlt auf dem Server.',
+        tmdb_not_fetched: 'TMDB-Porträts wurden für diese Person noch nicht geladen.',
+        tmdb_fetch_pending: 'TMDB-Abruf unvollständig oder vorübergehend zurückgestellt; später erneut versuchen.',
         tmdb_image_missing: 'TMDB hat kein Porträt zu dieser Person.'
     };
     const sourceLabels = {
@@ -505,9 +508,18 @@
         jellyfin: 'Jellyfin',
         'jellyfin-cache': 'Jellyfin-Altbestand'
     };
+    const windowOutcomeLabels = {
+        matched: 'Treffer bestätigt',
+        no_confirmation: 'Gesichter beobachtet, aber keine zwei bestätigenden Beobachtungen',
+        few_observations: 'zu wenige verwertbare Beobachtungen',
+        no_usable_references: 'kein Referenzbild war für den Abgleich nutzbar',
+        no_references: 'keine nutzbare Referenz',
+        no_frames: 'keine verwertbaren Trickplay-Bilder; FFmpeg nicht aktiv oder ohne Bild',
+        cancelled: 'Abgleich durch Konfigurationsänderung abgebrochen'
+    };
     const rightsLabels = {
         'operator-confirmed': 'vom Betreiber bestätigt',
-        'tmdb-written-permission-attested': 'schriftliche TMDB-Freigabe bestätigt',
+        'tmdb-written-permission-attested': 'schriftliche TMDB-Freigabe – Selbstauskunft, ungeprüft',
         'library-origin-unverified': 'Herkunft nicht verifiziert'
     };
     // Build every dynamic node through textContent. Reference metadata and notes are
@@ -542,10 +554,10 @@
     function tmdbHint(view) {
         if (!view) return '';
         if (view.tmdbEnabled === true && view.tmdbPermitted === true && view.tmdbConfigured === true) {
-            return 'Lädt fehlende TMDB-Porträts für Akteure mit TMDB-ID. Nur mit ausdrücklicher schriftlicher TMDB-Freigabe und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1; die TMDB-Anzeige bleibt unabhängig.';
+            return 'Lädt fehlende TMDB-Porträts für Akteure mit TMDB-ID. Die API-Bedingungen untersagen ML/KI-Nutzung; nur bei ausdrücklicher schriftlicher TMDB-Sondervereinbarung außerhalb der Standardbedingungen und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1. Die Software prüft die Vereinbarung nicht; die TMDB-Anzeige bleibt unabhängig.';
         }
         if (view.tmdbEnabled !== true) return 'TMDB-Referenzen sind für die Gesichtserkennung ausgeschaltet. Zuerst in den Einstellungen „TMDB-Porträts zusätzlich als Referenzen verwenden“ aktivieren und speichern.';
-        if (view.tmdbPermitted !== true) return 'Keine Freigabe: Ohne ausdrückliche schriftliche TMDB-Freigabe und die Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 werden keine TMDB-Referenzen geladen.';
+        if (view.tmdbPermitted !== true) return 'Die Selbstauskunft zur TMDB-Freigabe fehlt: Ohne SMARTXRAY_TMDB_FACE_REFERENCES=1 werden keine TMDB-Referenzen geladen. Die Software prüft eine schriftliche Sondervereinbarung nicht; die API-Bedingungen sehen dafür keine Standardfreigabe vor.';
         return 'TMDB-Schlüssel fehlt auf dem Server. Ohne Schlüssel werden keine TMDB-Referenzen geladen.';
     }
     function syncReferenceControls() {
@@ -567,6 +579,7 @@
             state.textContent = '–';
             delete state.dataset.state;
         }
+        el('reference-windows').textContent = '';
         el('reference-actors').replaceChildren();
         syncReferenceControls();
     }
@@ -574,7 +587,7 @@
         const states = [
             ['ref-jellyfin', view.jellyfinEnabled === true, 'An', 'Aus'],
             ['ref-tmdb', view.tmdbEnabled === true, 'An', 'Aus'],
-            ['ref-permission', view.tmdbPermitted === true, 'Erteilt', 'Fehlt'],
+            ['ref-permission', view.tmdbPermitted === true, 'Selbstauskunft gesetzt', 'Selbstauskunft fehlt'],
             ['ref-key', view.tmdbConfigured === true, 'Vorhanden', 'Fehlt']
         ];
         for (const [key, on, yes, no] of states) {
@@ -593,6 +606,37 @@
             for (const actor of actors) {
                 if (actor && typeof actor === 'object') container.append(renderActor(actor, max));
             }
+        }
+        const windows = view.windows && typeof view.windows === 'object' ? view.windows : {};
+        const pendingWindows = Number(windows.pending);
+        const completedWindows = Number(windows.completed);
+        const matchedWindows = Number(windows.withMatches);
+        if (Number.isFinite(completedWindows) && completedWindows > 0) {
+            let text = 'Gesichtsabgleich: ' + completedWindows + ' Fenster abgeschlossen, '
+                + (Number.isFinite(matchedWindows) ? matchedWindows : 0) + ' mit Treffern';
+            if (Number.isFinite(pendingWindows) && pendingWindows > 0) text += ', ' + pendingWindows + ' vorgemerkt';
+            text += '.';
+            if (typeof windows.lastSource === 'string' && windows.lastSource.trim()) {
+                const matches = Number(windows.lastMatches);
+                const start = Number(windows.lastStartMs);
+                text += ' Letztes Ergebnis: ' + (Number.isFinite(matches) && matches > 0 ? matches + ' Treffer' : 'keine Treffer');
+                if (Number.isFinite(start) && start >= 0) text += ' im Fenster ab ' + Math.floor(start / 60000) + ':00 Minute(n)';
+                text += ' (' + windows.lastSource + ').';
+            }
+            if (typeof windows.lastOutcome === 'string' && windows.lastOutcome.trim()) {
+                text += ' Befund: ' + (windowOutcomeLabels[windows.lastOutcome] || 'unbekannter Ablauf') + '.';
+            }
+            const refCount = Number(windows.lastReferenceCount);
+            const refTotal = Number(windows.lastReferenceTotal);
+            if (Number.isInteger(refCount) && Number.isInteger(refTotal) && refTotal > 0 &&
+                windows.lastOutcome !== 'no_frames' && windows.lastOutcome !== 'no_references') {
+                text += ' Referenzbilder: ' + refCount + ' von ' + refTotal + ' nutzbar.';
+            }
+            el('reference-windows').textContent = text;
+        } else if (Number.isFinite(pendingWindows) && pendingWindows > 0) {
+            el('reference-windows').textContent = 'Gesichtsabgleich: ' + pendingWindows + ' Fenster vorgemerkt, noch kein Ergebnis.';
+        } else {
+            el('reference-windows').textContent = 'Gesichtsabgleich: Für diesen Titel wurde noch kein Fenster geprüft. Referenzen allein belegen keine Anwesenheit.';
         }
         syncReferenceControls();
     }
@@ -680,7 +724,7 @@
         rights.type = 'checkbox';
         rights.name = 'rightsConfirmed';
         rights.required = true;
-        confirmLabel.append(rights, 'Ich habe die Rechte für dieses Bild geprüft und bestätige, dass ich es für den biometrischen Abgleich verwenden darf.');
+        confirmLabel.append(rights, 'Ich habe die Rechte für dieses Bild geprüft und bestätige, dass ich es für den biometrischen Abgleich verwenden darf. Bei TMDB-Inhalten ist zusätzlich die schriftliche TMDB-Sonderfreigabe erforderlich; ein Upload umgeht die TMDB-Bedingungen nicht.');
         const actions = node('div', null, 'sxr-inline sxr-actions');
         const submit = node('button', 'Referenz hochladen', 'sxr-primary');
         submit.type = 'submit';
@@ -866,7 +910,19 @@
             if (current !== generation || selected !== id) return;
             const saved = Number(result?.saved);
             const skipped = Number(result?.skipped);
-            report('references-result', 'TMDB-Referenzen geladen: ' + (Number.isFinite(saved) ? saved : 0) + ' gespeichert, ' + (Number.isFinite(skipped) ? skipped : 0) + ' übersprungen.');
+            const contacted = Number(result?.contacted);
+            const waiting = Number(result?.waiting);
+            const retrySeconds = Number(result?.retryAfterSeconds);
+            let message = 'TMDB-Referenzen geladen: ' + (Number.isFinite(saved) ? saved : 0) + ' gespeichert, '
+                + (Number.isFinite(skipped) ? skipped : 0) + ' übersprungen';
+            if (Number.isFinite(contacted)) message += ', ' + contacted + ' Personen kontaktiert';
+            message += '.';
+            if (Number.isFinite(waiting) && waiting > 0) {
+                message += ' ' + waiting + ' Personen warten auf einen erneuten Versuch';
+                message += Number.isFinite(retrySeconds) && retrySeconds > 0
+                    ? ' (frühestens in ' + Math.max(1, Math.ceil(retrySeconds / 60)) + ' Minuten).' : '.';
+            }
+            report('references-result', message);
             await loadReferences(id, current, { quiet: true });
             void refresh();
         } catch (reason) {

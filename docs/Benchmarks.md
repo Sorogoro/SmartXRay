@@ -1,10 +1,10 @@
 [English](Benchmarks.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
 
-# Messwerte für Smart X-Ray 0.4.0.0
+# Messwerte für Smart X-Ray 0.4.1.0
 
 **Bei einer vorhandenen Zeitachse bleiben FFmpeg und Gesichtserkennung aus.** Der wichtigste Leistungsgewinn ist die ausgelassene Arbeit. Die bisherigen Messungen belegen keine allgemeine Beschleunigung der Erkennung. Die Vergleichsprogramme führen unterschiedliche Arbeitsschritte aus und testen die Zuordnung mit bekannten Daten.
 
-Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung, ohne die seit 0.3.0.0 optionale TMDB-Anzeige und ohne die seit 0.4.0.0 optionale Referenzverwaltung erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung, TMDB-Anfragen oder das Auflösen, Laden und Einbetten von Referenzbildern. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor.
+Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung, ohne die seit 0.3.0.0 optionale TMDB-Anzeige und ohne die seit 0.4.0.0 optionale Referenzverwaltung erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung, TMDB-Anfragen oder das Auflösen, Laden und Einbetten von Referenzbildern. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor. Das gilt auch für die 0.4.1.0-Nachbesserung: Abrufstatus, Rotation, Cooldowns, Top-up, Herkunftsspur, Befunddiagnose und periodische Bereinigung sind technisch geprüft, aber nicht gemessen.
 
 ## Vergleich am gleichen Datensatz
 
@@ -36,10 +36,11 @@ Auch für die seit 0.4.0.0 erweiterte Referenzbeschaffung und den Mehrfachrefere
 - das Auflösen der Referenzen pro Titel (Gruppieren der Besetzung nach Schauspieler, Laden der Anzeige-Credits, Zusammenführen der Quellen),
 - das erstmalige Lokalisieren von Jellyfin-Personenbildern über `ILibraryManager.ConvertImageToLocal` samt Kopie unter `<DataPath>/smart-xray/references/`,
 - das Hashen, atomare Schreiben und Prüfen von bis zu 8 MiB großen Referenzbildern, die Abfragen der Tabelle `face_references` oder die Bereinigung abgelaufener TMDB-Referenzen,
-- den ausdrücklichen TMDB-Referenzabruf (`/person/{id}/images`, bis zu 6 Bilder `h632` pro Person, bis zu 16 Kandidaten je Aufruf, 30-Sekunden-Budget) und dessen Netzwerklatenz,
+- den ausdrücklichen TMDB-Referenzabruf (`/person/{id}/images`, bis zu 6 Bilder `h632` pro Person, bis zu 16 Kandidaten je Aufruf, 30 s je Person und 60 s je Aufruf) und dessen Netzwerklatenz,
 - den Worker mit bis zu 64 Referenzbildern von bis zu 64 Schauspielern, die Round-Robin-Verteilung, die Maximum-Aggregation pro Schauspieler oder die zusätzliche Einbettungszeit gegenüber einem einzelnen Porträt.
+- die seit 0.4.1.0 ergänzte Abrufrotation, die Cooldowns (24 h für leere/404-Galerien, 1 h für unvollständige Downloads), das Top-up nach Teilabrufen, den Hintergrundlauf zur 150-Tage-Bereinigung (etwa alle zehn Minuten), die Herkunftsspur und die Befunddiagnose (ein kleines JSON je Fenster). Die Diagnose zeigt, ob Referenzbilder nutzbar waren und ob Beobachtungen für eine Bestätigung fehlten; sie ist keine Genauigkeitsmessung.
 
-Für eine spätere Messung wären Fensterdauer, CPU-Zeit und Arbeitsspeicher des gesamten Prozessbaums bei 1, 8, 32 und 64 Referenzbildern, die Zahl der verwertbaren Referenzbilder je Schauspieler, die Zahl der erkannten Auftritte sowie Präzision und Trefferquote an annotierten Titeln zu erfassen – jeweils mit und ohne TMDB-Quelle und mit kalter bzw. warmer Referenzablage. Die Tests zur Referenzverwaltung belegen technische Eigenschaften (Migration, Rechte, Grenzen, Freigabe-Gates, Invalidierung), keine Laufzeit und keine Genauigkeit. [Gesichter.md](Gesichter.md) · [TMDB.md](TMDB.md)
+Für eine spätere Messung wären Fensterdauer, CPU-Zeit und Arbeitsspeicher des gesamten Prozessbaums bei 1, 8, 32 und 64 Referenzbildern, die Zahl der verwertbaren Referenzbilder je Schauspieler, die Zahl der erkannten Auftritte sowie Präzision und Trefferquote an annotierten Titeln zu erfassen – jeweils mit und ohne TMDB-Quelle und mit kalter bzw. warmer Referenzablage. Die Tests zur Referenzverwaltung belegen technische Eigenschaften (Migration, Rechte, Grenzen, Gate- und Selbstauskunftsregeln, Invalidierung), keine Laufzeit und keine Genauigkeit. [Gesichter.md](Gesichter.md) · [TMDB.md](TMDB.md)
 
 ## TMDB-Anzeige
 

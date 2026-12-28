@@ -1,4 +1,5 @@
 using SmartXRay;
+using SmartXRay.Faces;
 
 namespace SmartXRay.Tests;
 
@@ -52,5 +53,36 @@ public sealed class FaceEstimatePurgeTests : IDisposable
         Assert.True(result.InScene);
         Assert.Equal("Anna", Assert.Single(result.Entries).Name);
         Assert.Equal(0, db.DiscardTmdbExtraFaces());
+    }
+
+    [Fact]
+    public void DiscardFacesUsingSources_UsesRecordedReferenceProvenanceAndRemovesLegacyRows()
+    {
+        using var db = new Store(_db);
+        db.Observe(Film, false, false);
+        var provenance = new[]
+        {
+            """{"jf-anna-role":["tmdb"]}""",
+            """{"jf-anna-role":["operator"]}""",
+            "{}"
+        };
+        for (int i = 0; i < provenance.Length; i++)
+        {
+            long start = i * 60_000L;
+            Assert.Equal(FaceRequest.Queued, db.QueueFace(Film, start + 1_000, true, .55, false));
+            DrainJobs(db);
+            var window = db.NextFace([])!;
+            Assert.True(db.CompleteFace(window, Film, [Hit(start + 3_000, start + 8_000, Anna.Key)], provenance[i]));
+        }
+        Assert.Equal(3, db.Stats(0, false).FaceWindows);
+
+        // Revoking the TMDB source removes the TMDB-derived hit and the legacy row without
+        // provenance, but keeps the operator-only result. Disabling Jellyfin later removes only
+        // windows that actually used a Jellyfin reference.
+        Assert.Equal(2, db.DiscardFacesUsingSources([FaceReferenceSources.Tmdb]));
+        Assert.Equal(1, db.Stats(0, false).FaceWindows);
+        var remaining = db.Read(Film).Lookup(Film, 64_000, null, .5, .70);
+        Assert.True(remaining.InScene);
+        Assert.Equal(0, db.DiscardFacesUsingSources([FaceReferenceSources.Jellyfin, FaceReferenceSources.JellyfinCache]));
     }
 }

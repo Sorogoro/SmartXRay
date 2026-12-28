@@ -2,12 +2,20 @@
   {
     "guid": "1ab62c65-6afb-488d-b0ba-72bba8a91f90",
     "name": "Smart X-Ray",
-    "description": "Lokale Szenen- und Gesichtserkennung für Filme und Serienfolgen in Jellyfin. Zeigt Besetzung, Stimmen und geschätzte Auftritte; optionale TMDB-Anzeige sowie optionale TMDB-Gesichtsreferenzen (standardmäßig deaktiviert, nur nach schriftlicher Freigabe und Server-Umgebungsvariable).",
+    "description": "Lokale Szenen- und Gesichtserkennung für Filme und Serienfolgen in Jellyfin. Zeigt Besetzung, Stimmen und geschätzte Auftritte; optionale TMDB-Anzeige sowie optionale TMDB-Gesichtsreferenzen (standardmäßig deaktiviert; nur bei ausdrücklicher schriftlicher Sondervereinbarung außerhalb der Standard-API-Bedingungen und gesetzter Server-Umgebungsvariable; die Software prüft dies nicht).",
     "overview": "Lokale Szenen- und Gesichtserkennung für Jellyfin 12.4 mit optionaler TMDB-Anzeige und aktivierungsgesteuerten Gesichtsreferenzen.",
     "owner": "Sorogoro",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/logo.png",
     "versions": [
+      {
+        "version": "0.4.1.0",
+        "changelog": "Nachbesserung Gesichtsreferenzen: persistenter TMDB-Abrufstatus mit Rotation nach leeren/fehlgeschlagenen Galerien, Top-up für Teilabrufe, 60-s-Gesamtbudget je Admin-Aufruf und 1-h/24-h-Cooldown; korrigierter Schlüssel wird nach Neustart sofort versucht. Ausgeschaltete TMDB-Anzeige erzeugt keine TMDB-Zusatzkandidaten; deaktivierte Referenzquellen werden anhand der Herkunftsspur aus alten Treffern entfernt; abgelaufene TMDB-Referenzen werden beim Start und im Hintergrund bereinigt. Trickplay-Kacheln über 12 s können die 0,5–12-s-Bestätigung nicht erfüllen und werden nicht mehr als Beleg genutzt; FFmpeg bleibt optionaler Fallback. Neue Fensterdiagnose (Befund, nutzbare Referenzbilder), API-Feld `estimated` und Gap-Codes `tmdb_not_fetched`/`tmdb_fetch_pending`; Dashboard zeigt Herkunft, Wartung und Abgleichsergebnis. Schema 5 (`face_reference_fetches`, `face_windows.ref_sources`, `face_windows.diag`). TMDB-Rechtehinweise präzisiert (§1.C, Sondervereinbarung außerhalb der Standardbedingungen, indirekte Quellen). Tests: 114 .NET (114/114 mit FFmpeg und Realmodell-Fixtures), 33 DOM, 16 Python; kein Live-TMDB, keine reale Film-Trefferquote. Release-Kandidat, nicht veröffentlicht.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.4.1.0.zip",
+        "checksum": "44ab44b64e9a5d00d0af298e898c4a47",
+        "timestamp": "2026-12-28T14:09:00Z"
+      },
       {
         "version": "0.4.0.0",
         "changelog": "Gesichtsreferenzen: Jellyfin-/Altbestandsporträts werden bei Bedarf lokalisiert, Admin-Uploads mit Rechtebestätigung, fehlende Referenzen und Quellen im Dashboard; optionale TMDB-Gesichtsreferenzen standardmäßig aus und nur nach schriftlicher TMDB-Freigabe plus SMARTXRAY_TMDB_FACE_REFERENCES=1, getrennter Cache und 150 Tage; Mehrfachreferenzen pro Schauspieler mit Schauspieler-Marge, bis 64 Schauspieler/64 Bilder und Mehrfach-Credits; TMDB-Extras nur bei vollständiger Freigabe als geschätzte Treffer; TMDB-Logo und Pflichttext; additive DB-Migration user_version 4.",

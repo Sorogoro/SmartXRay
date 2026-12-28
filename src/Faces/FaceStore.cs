@@ -1,3 +1,5 @@
+using SmartXRay.Faces;
+
 namespace SmartXRay;
 
 public enum FaceRequest { Unavailable, Cached, Queued }
@@ -18,10 +20,26 @@ public sealed partial class Store
               pending INTEGER NOT NULL DEFAULT 1, generation TEXT NOT NULL DEFAULT (hex(randomblob(16))),
               threshold REAL NOT NULL, video INTEGER NOT NULL, due INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
               matches INTEGER NOT NULL DEFAULT 0, events TEXT NOT NULL DEFAULT '[]',
+              ref_sources TEXT NOT NULL DEFAULT '{}', diag TEXT NOT NULL DEFAULT '{}',
               PRIMARY KEY(id,startMs));
             CREATE INDEX IF NOT EXISTS face_due ON face_windows(pending,due);
             PRAGMA user_version=2;
             """);
+        // Additive migration for databases created before reference provenance was recorded.
+        bool hasSources = false;
+        using (var info = Command("PRAGMA table_info(face_windows)"))
+        using (var reader = info.ExecuteReader())
+            while (reader.Read())
+                if (reader.GetString(1) == "ref_sources") hasSources = true;
+        if (!hasSources)
+            Exec("ALTER TABLE face_windows ADD COLUMN ref_sources TEXT NOT NULL DEFAULT '{}'");
+        bool hasDiag = false;
+        using (var info = Command("PRAGMA table_info(face_windows)"))
+        using (var reader = info.ExecuteReader())
+            while (reader.Read())
+                if (reader.GetString(1) == "diag") hasDiag = true;
+        if (!hasDiag)
+            Exec("ALTER TABLE face_windows ADD COLUMN diag TEXT NOT NULL DEFAULT '{}'");
     }
 
     public bool HasTimeline(string id)
@@ -29,6 +47,51 @@ public sealed partial class Store
         lock (_gate)
             return Scalar("SELECT id FROM timelines WHERE id=@p0 AND scenes>0",id) != null;
     }
+
+    /// <summary>Counters and last completed result of the local face windows of one title.</summary>
+    public FaceWindowSummary FaceWindowSummary(string id)
+    {
+        lock (_gate)
+        {
+            int pending = 0, completed = 0, withMatches = 0;
+            using (var c = Command("SELECT pending,matches FROM face_windows WHERE id=@p0", id))
+            using (var r = c.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    if (r.GetBoolean(0)) pending++;
+                    else
+                    {
+                        completed++;
+                        if (r.GetInt32(1) > 0) withMatches++;
+                    }
+                }
+            }
+            long? lastStart = null;
+            int lastMatches = 0;
+            string? lastSource = null;
+            FaceDiagnostic? lastDiagnostic = null;
+            using (var c = Command(
+                       "SELECT startMs,matches,events,diag FROM face_windows WHERE id=@p0 AND pending=0 ORDER BY startMs DESC LIMIT 1", id))
+            using (var r = c.ExecuteReader())
+            {
+                if (r.Read())
+                {
+                    lastStart = r.GetInt64(0);
+                    lastMatches = r.GetInt32(1);
+                    var events = Decode<Appearance[]>(r.GetString(2)) ?? [];
+                    lastSource = events.FirstOrDefault()?.Source;
+                    lastDiagnostic = Decode<FaceDiagnostic>(r.GetString(3));
+                }
+            }
+            return new(pending, completed, withMatches, lastStart, lastMatches, lastSource,
+                lastDiagnostic?.Outcome, lastDiagnostic?.ReferenceCount, lastDiagnostic?.ReferenceTotal,
+                lastDiagnostic?.UsableFrames, lastDiagnostic?.TotalFrames);
+        }
+    }
+
+    private sealed record FaceDiagnostic(
+        string? Outcome, int? ReferenceCount, int? ReferenceTotal, int? UsableFrames, int? TotalFrames);
 
     public FaceRequest QueueFace(Media media,long position,bool manual,double threshold,bool allowVideo)
     {
@@ -102,15 +165,16 @@ public sealed partial class Store
             Exec("DELETE FROM face_windows WHERE id=@p0 AND startMs=@p1 AND generation=@p2 AND pending=1",w.Id,w.StartMs,w.Generation);
     }
 
-    public bool CompleteFace(FaceWindow w,Media m,Appearance[] matches)
+    public bool CompleteFace(FaceWindow w,Media m,Appearance[] matches,string referenceSources="{}",string diagnostic="{}")
     {
         lock (_gate)
         {
             if (w.Id!=m.Id || m.Fingerprint!=w.Fingerprint || !Current(m) || HasTimeline(w.Id)) return false;
             using var cmd=Command("""
-                UPDATE face_windows SET pending=0,matches=@p0,events=@p1,due=@p2
-                WHERE id=@p3 AND startMs=@p4 AND generation=@p5 AND pending=1
-                """,matches.Length,Encode(matches),Now+(matches.Length>0 ? 2592000 : 86400),w.Id,w.StartMs,w.Generation);
+                UPDATE face_windows SET pending=0,matches=@p0,events=@p1,due=@p2,ref_sources=@p3,diag=@p4
+                WHERE id=@p5 AND startMs=@p6 AND generation=@p7 AND pending=1
+                """,matches.Length,Encode(matches),Now+(matches.Length>0 ? 2592000 : 86400),
+                referenceSources,diagnostic,w.Id,w.StartMs,w.Generation);
             if(cmd.ExecuteNonQuery()!=1) return false;
             _views.Remove(Key(m));
             return true;
@@ -123,7 +187,10 @@ public sealed partial class Store
         var local=m.Cast.ToDictionary(c=>c.Key);
         // TMDB-only extras become face candidates only when their reference source is allowed.
         // At read time only a produced hit key can reach this map, so cached credits are enough.
-        var credits=TmdbCreditsLocked(m.TmdbKey) ?? [];
+        // The display option is enforced when candidates are resolved and when settings are
+        // changed or the service restarts (TMDB-extra hits are purged). Keep this read path
+        // independent of the running plugin instance so stored estimates remain inspectable.
+        var credits = TmdbCreditsLocked(m.TmdbKey) ?? [];
         var extras=credits.GroupBy(c=>TmdbJson.ExtraKey(c.PersonId,c.Role)).ToDictionary(
             g=>g.Key,g=>new Credit(g.Key,g.First().Name,g.First().Role));
         var cast=local.Concat(extras.Where(e=>!local.ContainsKey(e.Key))).ToDictionary(e=>e.Key,e=>e.Value);

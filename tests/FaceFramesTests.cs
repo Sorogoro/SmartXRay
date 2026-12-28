@@ -70,6 +70,27 @@ public class FaceFramesTests : IDisposable
     }
 
     [Fact]
+    public async Task RejectsTileIntervalsTooCoarseForConfirmationButAcceptsTwelveSeconds()
+    {
+        // A 15 s gallery can never produce two observations within the 0.5-12 s confirmation
+        // window. It must not be returned as usable evidence; the optional FFmpeg fallback is
+        // then the only path for that title. A 12 s gallery is still exactly confirmable.
+        var info = _sheets.Info;
+        info.TileWidth = info.TileHeight = 2;
+        info.Interval = 15_000;
+        info.ThumbnailCount = 8;
+        Assert.Empty(await _source.TilesAsync(_video, 30_000, 90_000, 256, default));
+        Assert.Empty(_sheets.Requests);
+
+        info.Interval = 12_000;
+        info.ThumbnailCount = 10;
+        for (int i = 0; i < 2; i++) File.WriteAllBytes(_sheets.FileName(i), [255, 216, 255, 217]);
+        var tiles = await _source.TilesAsync(_video, 30_000, 90_000, 256, default);
+        Assert.Equal(new long[] { 30_000, 42_000, 54_000, 66_000, 78_000 }, tiles.Select(t => t.AtMs));
+        Assert.Equal(12_000, info.Interval);
+    }
+
+    [Fact]
     public async Task DoesNotOpenRemoteMediaOrInvalidRanges()
     {
         var unavailable = new ScanOptions("missing");

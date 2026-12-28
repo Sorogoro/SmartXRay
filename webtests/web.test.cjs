@@ -688,6 +688,7 @@ function referenceView(overrides = {}) {
     return {
         ItemId: item, JellyfinEnabled: true, TmdbEnabled: false, TmdbPermitted: false, TmdbConfigured: false,
         MaxReferencesPerActor: 8,
+        Windows: { Pending: 0, Completed: 0, WithMatches: 0, LastStartMs: null, LastMatches: 0, LastSource: null },
         Actors: [{
             Identity: 'jf:' + 'a'.repeat(32), Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'jf-ada',
             JellyfinId: 'ada', TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin'],
@@ -748,9 +749,9 @@ test('Reference settings send both flags, explain rights and warn when the TMDB 
     assert.equal(jellyfin.checked, true, 'Jellyfin/legacy references default on');
     assert.equal(tmdb.checked, false, 'TMDB references default off');
     assert.match(jellyfin.closest('label').textContent, /Herkunft nicht verifiziert/);
-    assert.match(jellyfin.closest('label').textContent, /Betreiber prüft die Rechte/);
+    assert.match(jellyfin.closest('label').textContent, /Rechte und die TMDB-Bedingungen selbst prüfen/);
     assert.match(jellyfin.closest('label').textContent, /abschaltbar/);
-    assert.match(tmdb.closest('label').textContent, /schriftlicher TMDB-Freigabe/);
+    assert.match(tmdb.closest('label').textContent, /schriftlicher Sondervereinbarung/);
     assert.match(tmdb.closest('label').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
     assert.match(tmdb.closest('label').textContent, /Standard: aus/);
     assert.match(tmdb.closest('label').textContent, /TMDB-Anzeige.*unabhängig/);
@@ -762,7 +763,7 @@ test('Reference settings send both flags, explain rights and warn when the TMDB 
     await flush();
     assert.equal(el('ref-tmdb-warning').hidden, false, 'warning for the missing written TMDB permission');
     assert.equal(el('ref-tmdb-warning').getAttribute('role'), 'status');
-    assert.match(el('ref-tmdb-warning').textContent, /Freigabe fehlt/);
+    assert.match(el('ref-tmdb-warning').textContent, /Selbstauskunft fehlt/);
     assert.match(el('ref-tmdb-warning').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
 
     api.result.Settings.FaceTmdbReferences = true;
@@ -777,12 +778,12 @@ test('Reference settings send both flags, explain rights and warn when the TMDB 
     assert.equal(body.faceThreshold, .55);
     assert.match(el('save-result').textContent, /gespeichert/);
     assert.equal(el('ref-tmdb-warning').hidden, false, 'warning remains after saving while the permission is missing');
-    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)');
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Selbstauskunft fehlt)');
 
     tmdb.click();
     await flush();
     assert.equal(el('ref-tmdb-warning').hidden, true, 'unchecking hides the warning');
-    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)', 'the overview keeps the last saved server state until saved again');
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Selbstauskunft fehlt)', 'the overview keeps the last saved server state until saved again');
     tmdb.click();
     await flush();
     form.elements.faceRecognition.click();
@@ -798,9 +799,9 @@ test('A persisted TMDB reference flag without environment permission is warned a
     const missing = await admin(t, { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
         { FaceReady: true }, { TmdbPermitted: false, TmdbConfigured: true });
     assert.equal(missing.el('ref-tmdb-warning').hidden, false, 'the saved flag triggers the warning immediately');
-    assert.match(missing.el('ref-tmdb-warning').textContent, /Freigabe fehlt/);
+    assert.match(missing.el('ref-tmdb-warning').textContent, /Selbstauskunft fehlt/);
     assert.match(missing.el('ref-tmdb-warning').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
-    assert.equal(missing.el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)');
+    assert.equal(missing.el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Selbstauskunft fehlt)');
 
     const allowed = await admin(t, { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
         { FaceReady: true }, { TmdbPermitted: true, TmdbConfigured: true });
@@ -812,6 +813,9 @@ test('A persisted TMDB reference flag without environment permission is warned a
 test('Reference section shows sources, actors, metadata and translated gaps without automatic writes', async t => {
     const view = referenceView({
         JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: true, TmdbConfigured: true,
+        Windows: { Pending: 1, Completed: 2, WithMatches: 1, LastStartMs: 60_000, LastMatches: 1,
+            LastSource: 'Lokaler Gesichtsabgleich · Trickplay', LastOutcome: 'matched',
+            LastReferenceCount: 4, LastReferenceTotal: 6, LastUsableFrames: 8, LastFrameTotal: 8 },
         Actors: [
             { Identity: 'tmdb:501', Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'tmdb-501-abc',
                 JellyfinId: 'ada', TmdbId: 501, InJellyfin: true, InTmdb: true, Sources: ['jellyfin', 'tmdb', 'operator'],
@@ -845,11 +849,16 @@ test('Reference section shows sources, actors, metadata and translated gaps with
     assert.equal(el('ref-jellyfin').textContent, 'An');
     assert.equal(el('ref-jellyfin').dataset.state, 'on');
     assert.equal(el('ref-tmdb').textContent, 'An');
-    assert.equal(el('ref-permission').textContent, 'Erteilt');
+    assert.equal(el('ref-permission').textContent, 'Selbstauskunft gesetzt');
     assert.equal(el('ref-permission').dataset.state, 'on');
     assert.equal(el('ref-key').textContent, 'Vorhanden');
     assert.equal(el('tmdb-load').disabled, false);
-    assert.match(el('tmdb-load-hint').textContent, /schriftlicher TMDB-Freigabe/);
+    assert.match(el('tmdb-load-hint').textContent, /schriftlicher TMDB-Sondervereinbarung/);
+    assert.match(el('reference-windows').textContent, /2 Fenster abgeschlossen, 1 mit Treffern, 1 vorgemerkt/);
+    assert.match(el('reference-windows').textContent, /Letztes Ergebnis: 1 Treffer im Fenster ab 1:00 Minute\(n\)/);
+    assert.match(el('reference-windows').textContent, /Lokaler Gesichtsabgleich · Trickplay/);
+    assert.match(el('reference-windows').textContent, /Befund: Treffer bestätigt/);
+    assert.match(el('reference-windows').textContent, /Referenzbilder: 4 von 6 nutzbar/);
     assert.equal(el('references-result').getAttribute('role'), 'status');
     assert.equal(el('references-result').textContent, '');
     assert.equal(posted(calls).length, 0, 'selecting a title must not start any write');
@@ -874,7 +883,7 @@ test('Reference section shows sources, actors, metadata and translated gaps with
     assert.match(firstRefs[0].textContent, /Kein Ablauf/);
     assert.match(firstRefs[0].textContent, /Notiz: Eigenes Porträt/);
     assert.match(firstRefs[1].textContent, /TMDB/);
-    assert.match(firstRefs[1].textContent, /Rechte: schriftliche TMDB-Freigabe bestätigt/);
+    assert.match(firstRefs[1].textContent, /Rechte: schriftliche TMDB-Freigabe – Selbstauskunft, ungeprüft/);
     assert.match(firstRefs[1].textContent, /2 MiB/);
     assert.match(firstRefs[1].textContent, /Gültig bis 01\.01\.2026/);
     assert.equal(actors[0].querySelectorAll('.sxr-ref-delete').length, 2, 'managed operator and TMDB references are deletable');
@@ -908,7 +917,7 @@ test('Reference section shows sources, actors, metadata and translated gaps with
     assert.match(tmdbOnly.textContent, /geschätzter Treffer/);
     assert.match(tmdbOnly.textContent, /nicht automatisch als anwesend/);
     assert.match(actors[3].querySelector('[data-gap="no_references"]').textContent, /Keine Referenz/);
-    assert.match(actors[3].querySelector('[data-gap="tmdb_permission"]').textContent, /Keine schriftliche TMDB-Freigabe bestätigt/);
+    assert.match(actors[3].querySelector('[data-gap="tmdb_permission"]').textContent, /Selbstauskunft zur TMDB-Freigabe fehlt/);
     assert.match(actors[3].querySelector('[data-gap="tmdb_key_missing"]').textContent, /TMDB-Schlüssel fehlt/);
     assert.match(actors[3].querySelector('[data-gap="tmdb_image_missing"]').textContent, /kein Porträt/);
 
@@ -927,7 +936,7 @@ test('Reference section shows sources, actors, metadata and translated gaps with
     await settle();
     assert.equal(el('ref-jellyfin').textContent, 'Aus');
     assert.equal(el('ref-tmdb').textContent, 'Aus');
-    assert.equal(el('ref-permission').textContent, 'Fehlt');
+    assert.equal(el('ref-permission').textContent, 'Selbstauskunft fehlt');
     assert.equal(el('ref-permission').dataset.state, 'off');
     assert.equal(el('ref-key').textContent, 'Fehlt');
     assert.equal(el('tmdb-load').disabled, true);
@@ -1097,7 +1106,7 @@ test('TMDB references can only be loaded when enabled, permitted and configured'
     const click = () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 
     assert.equal(button.disabled, true, 'no permission: the button is disabled');
-    assert.match(hint.textContent, /Keine Freigabe/);
+    assert.match(hint.textContent, /Selbstauskunft zur TMDB-Freigabe fehlt/);
     assert.match(hint.textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
     button.click();
     click();
@@ -1127,8 +1136,8 @@ test('TMDB references can only be loaded when enabled, permitted and configured'
     el('references-reload').click();
     await settle();
     assert.equal(button.disabled, false, 'enabled, permitted and configured: the button is available');
-    assert.match(hint.textContent, /schriftlicher TMDB-Freigabe/);
-    api.ajax = async options => { calls.push(options); return { saved: 3, skipped: 1 }; };
+    assert.match(hint.textContent, /schriftlicher TMDB-Sondervereinbarung/);
+    api.ajax = async options => { calls.push(options); return { saved: 3, skipped: 1, contacted: 4, waiting: 2, retryAfterSeconds: 901 }; };
     button.click();
     await settle();
     const writes = posted(calls);
@@ -1136,6 +1145,8 @@ test('TMDB references can only be loaded when enabled, permitted and configured'
     assert.equal(writes[0].url, '/media/SmartXRay/Items/' + item + '/References/Tmdb');
     assert.equal(writes[0].data, undefined, 'no body for the TMDB load');
     assert.match(el('references-result').textContent, /3 gespeichert, 1 übersprungen/);
+    assert.match(el('references-result').textContent, /4 Personen kontaktiert/);
+    assert.match(el('references-result').textContent, /2 Personen warten auf einen erneuten Versuch \(frühestens in 16 Minuten\)/);
     assert.equal(calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length, 5, 'the list reloads after the TMDB load');
     assert.equal(calls.filter(call => call === '/media/SmartXRay/Admin').length, 2, 'the statistics refresh after the TMDB load');
     assert.equal(el('tmdb-load').disabled, false);

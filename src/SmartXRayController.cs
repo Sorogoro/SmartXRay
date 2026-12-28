@@ -85,8 +85,13 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
             try { await tmdb.EnsureAsync(target.Media.TmdbKey, token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         }
-        var result = await references.FetchTmdbAsync(target.Media, s, token);
-        return Reply(new { saved = result.Saved, skipped = result.Skipped });
+        var result = await references.FetchTmdbDetailedAsync(target.Media, s, token);
+        var retryAfter = result.RetryAfter > 0 ? Math.Max(0, result.RetryAfter - Store.Now) : 0;
+        return Reply(new
+        {
+            saved = result.Saved, skipped = result.Skipped, contacted = result.Contacted,
+            waiting = result.Waiting, retryAfterSeconds = retryAfter
+        });
     }
 
     [HttpPost("References/Reset"), Authorize(Policy = Policies.RequiresElevation)]
@@ -187,6 +192,9 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
             Math.Abs(old.FaceThreshold - settings.FaceThreshold) > 1e-9;
         Plugin.Instance.UpdateConfiguration(settings);
         if (!settings.FaceRecognition) store.CancelPendingFaces();
+        // TMDB-only extras in cached display credits are not face candidates or visible hits
+        // once display enrichment is switched off. Local actors with TMDB ids stay unaffected.
+        if (old.Tmdb && !settings.Tmdb) store.DiscardTmdbExtraFaces();
         // Revoking a reference source or changing the face rules must not leave old
         // positive estimates visible. Reset discards completed face windows and views.
         if (facesChanged) references.Reset();

@@ -68,9 +68,14 @@ public sealed class FaceFrames(ITrickplayManager trickplay, ILibraryManager libr
         return [];
     }
 
+    // Two independent Trickplay observations must lie 0.5-12 s apart to confirm a hit. A gallery
+    // whose tile interval exceeds 12 s can never satisfy that rule, so it is not used for
+    // confirmation: the optional FFmpeg fallback (with its denser sampling) can still run.
+    private const int MaxConfirmableIntervalMs = 12_000;
+
     private static bool Usable(TrickplayInfo info, long duration, long budget) =>
         info is { Width: >= 72 and <= 1280, Height: >= 72 and <= 1280,
-            TileWidth: >= 1 and <= 64, TileHeight: >= 1 and <= 64, Interval: >= 500 and <= 30000,
+            TileWidth: >= 1 and <= 64, TileHeight: >= 1 and <= 64, Interval: >= 500 and <= MaxConfirmableIntervalMs,
             ThumbnailCount: > 0 }
         && Math.Max(info.Width, info.Height) >= 128
         && Math.Abs((long)info.ThumbnailCount * info.Interval - duration) <= 2L * info.Interval

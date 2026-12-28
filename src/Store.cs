@@ -51,6 +51,7 @@ public sealed partial class Store : IDisposable
         InitFaces();
         InitTmdb();
         InitFaceReferences();
+        InitFaceFetches();
     }
 
     private SqliteCommand Command(string sql, params object?[] values)

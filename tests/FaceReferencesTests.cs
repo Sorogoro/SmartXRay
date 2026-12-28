@@ -222,7 +222,7 @@ public class FaceReferencesTests
     private const string NoRefs = "no_references";
 
     [Fact]
-    public void Store_MigratesToUserVersion4_Additively_AndKeepsExistingData()
+    public void Store_MigratesToUserVersion5_Additively_AndKeepsExistingData()
     {
         using var box = new RefSandbox();
         Directory.CreateDirectory(Path.GetDirectoryName(box.Db)!);
@@ -237,13 +237,13 @@ public class FaceReferencesTests
         using var store = new Store(box.Db);
         Assert.Equal(new[] { "id", "identity", "name", "source", "file_name", "sha256", "bytes", "added", "expires", "rights", "note" },
             RefData.Columns(box.Db, "face_references"));
-        Assert.Equal(4L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
+        Assert.Equal(5L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
         Assert.Equal("keep", RefData.Sql(box.Db, "SELECT value FROM legacy_marker"));
         var added = store.AddFaceReference(new FaceReferenceRow(0, "tmdb:7", "Anna", FaceReferenceSources.Operator,
             new string('a', 32) + ".jpg", new string('b', 64), 123, RefData.Clock, null, FaceReferenceSources.OperatorRights, null));
         Assert.Equal(FaceReferenceAdd.Added, added.Status);
         Assert.Single(store.FaceReferences("tmdb:7"));
-        Assert.Equal(4L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
+        Assert.Equal(5L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public class FaceReferencesTests
         rig.Now = RefData.Clock + 11;
         actor = Assert.Single((await rig.Refs.DescribeAsync(media, settings)).Actors);
         Assert.Empty(actor.References);
-        Assert.Equal(new[] { NoRefs, "jellyfin_disabled", "tmdb_image_missing" }, actor.Gaps);
+        Assert.Equal(new[] { NoRefs, "jellyfin_disabled", "tmdb_not_fetched" }, actor.Gaps);
         Assert.False(File.Exists(file));
         Assert.Empty(rig.Store.FaceReferences("tmdb:7"));
         Assert.Empty((await rig.Refs.CandidatesAsync(media, settings)).Single().Portraits);
@@ -778,7 +778,7 @@ public class FaceReferencesTests
             new TmdbCredit(603, "Dora", "Andere", "/dora3.jpg", 5)      // other role: display allows it
         ]), RefData.Clock);
         rig.Env = RefData.TmdbEnv;
-        var settings = new Settings { FaceJellyfinReferences = false, FaceTmdbReferences = true };
+        var settings = new Settings { Tmdb = true, FaceJellyfinReferences = false, FaceTmdbReferences = true };
 
         var candidates = await rig.Refs.CandidatesAsync(media, settings);
         Assert.Empty(rig.Handler.Requests); // fully permitted, yet candidate resolution never fetches TMDB
@@ -792,7 +792,7 @@ public class FaceReferencesTests
         Assert.Equal(500, mapped.TmdbId);
         Assert.True(mapped.InJellyfin);
         Assert.True(mapped.InTmdb);
-        Assert.Equal(new[] { NoRefs, "jellyfin_disabled", "tmdb_image_missing" }, mapped.Gaps);
+        Assert.Equal(new[] { NoRefs, "jellyfin_disabled", "tmdb_not_fetched" }, mapped.Gaps);
         Assert.Equal("tmdb:501", candidates[1].Identity);
         Assert.Equal(501, candidates[1].TmdbId);
         Assert.Equal(b.Key, candidates[1].Key);
@@ -954,7 +954,7 @@ public class FaceReferencesTests
 
         rig.Env = RefData.TmdbEnv;
         var both = new Settings { FaceJellyfinReferences = true, FaceTmdbReferences = true };
-        Assert.Equal(new[] { NoRefs, "jellyfin_image_missing", "tmdb_image_missing" }, await Gaps(both));
+        Assert.Equal(new[] { NoRefs, "jellyfin_image_missing", "tmdb_not_fetched" }, await Gaps(both));
         Assert.True(rig.Refs.TmdbPermittedFor(both));
         Assert.False(rig.Refs.TmdbPermittedFor(new Settings { FaceJellyfinReferences = true, FaceTmdbReferences = false }));
 
@@ -1078,5 +1078,54 @@ public class FaceReferencesTests
         Assert.False(FaceReferenceSources.TmdbPermitted(_ => "true"));
         Assert.True(FaceReferenceSources.TmdbPermitted(name => name == FaceReferenceSources.TmdbPermissionVariable ? "1" : null));
         Assert.True(FaceReferenceSources.TmdbPermitted(name => name == FaceReferenceSources.TmdbPermissionVariable ? " 1 " : null));
+    }
+
+    [Fact]
+    public async Task DisplayOff_ExcludesCachedTmdbExtrasEvenWithCompleteFaceGate()
+    {
+        using var rig = new RefRig(_ => throw new InvalidOperationException("candidate resolution must not use HTTP"));
+        var anna = RefData.Person(1);
+        rig.Images.Add(anna, tmdb: 500);
+        var media = RefData.Media("A", [RefData.LocalActor("Anna", anna, "Heldin")], "movie:tmdb:550");
+        rig.Store.SaveTmdbOk("movie:tmdb:550", TmdbJson.Encode([
+            new TmdbCredit(600, "Dora", "Gast", "/dora.jpg", 0)
+        ]), RefData.Clock);
+        rig.Env = RefData.TmdbEnv;
+        var displayOff = new Settings { Tmdb = false, FaceJellyfinReferences = false, FaceTmdbReferences = true };
+        var displayOn = new Settings { Tmdb = true, FaceJellyfinReferences = false, FaceTmdbReferences = true };
+
+        // The display option is a separate gate for TMDB-only extras. A complete face-reference
+        // gate must not turn cached display credits into face candidates while display is off.
+        var off = await rig.Refs.CandidatesAsync(media, displayOff);
+        Assert.Equal(new[] { "tmdb:500" }, off.Select(x => x.Identity).ToArray());
+        Assert.DoesNotContain(off, x => x.Key.StartsWith("tm-", StringComparison.Ordinal));
+        var on = await rig.Refs.CandidatesAsync(media, displayOn);
+        Assert.Equal(new[] { "tmdb:500", "tmdb:600" }, on.Select(x => x.Identity).ToArray());
+        Assert.Empty(rig.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task Maintenance_PurgesExpiredTmdbReferencesWithoutResolvingATitle()
+    {
+        using var rig = new RefRig();
+        rig.Env = RefData.TmdbEnv;
+        var row = RefData.AddRow(rig, "tmdb:7", "Anna", FaceReferenceSources.Tmdb, RefData.Jpeg(1, 2),
+            RefData.Clock + 10);
+        var file = Path.Combine(rig.Box.References, row.FileName);
+        var media = RefData.Media("maint", [RefData.LocalActor("Anna", RefData.Person(1), "Heldin")]);
+        rig.Store.Observe(media, false, false);
+        Assert.Equal(FaceRequest.Queued, rig.Store.QueueFace(media, 5_000, true, .55, false));
+        while (rig.Store.Next([]) is { } job) rig.Store.End(job);
+        var window = rig.Store.NextFace([])!;
+        Assert.True(rig.Store.CompleteFace(window, media,
+            [new Appearance(3000, 8000, media.Cast[0].Key, .72, "Lokaler Gesichtsabgleich · Trickplay")],
+            JsonSerializer.Serialize(new Dictionary<string, string[]> { [media.Cast[0].Key] = ["tmdb"] })));
+
+        rig.Now = RefData.Clock + 11;
+        Assert.True(rig.Refs.Maintenance(force: true));
+        Assert.False(File.Exists(file));
+        Assert.Empty(rig.Store.FaceReferences("tmdb:7"));
+        Assert.Equal(0, RefData.Count(rig.Box.Db, "SELECT count(*) FROM face_windows WHERE matches>0"));
+        Assert.False(rig.Store.Read(media).Lookup(media, 4_000, null, .5, .70).InScene);
     }
 }

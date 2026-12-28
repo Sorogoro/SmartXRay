@@ -344,6 +344,7 @@ public class FaceRecognitionTests : IDisposable
 
         var shown = estimated.Lookup(m, 4_000, null, .95, .70);
         Assert.True(shown.InScene);
+        Assert.True(shown.Estimated, "face estimates must be explicitly marked as estimated in the API");
         Assert.Equal("Importfassung", shown.Edition);
         var actor = Assert.Single(shown.Entries);
         Assert.Equal("role-anna", actor.Key);
@@ -354,6 +355,7 @@ public class FaceRecognitionTests : IDisposable
 
         var general = estimated.Lookup(m, 4_000, null, .95, null);
         Assert.False(general.InScene);
+        Assert.False(general.Estimated);
         Assert.Equal(2, general.Entries.Length);
         Assert.Equal(new[] { "role-anna", "role-ben" }, general.Entries.Select(entry => entry.Key).Order().ToArray());
         Assert.All(general.Entries, entry => Assert.Null(entry.Confidence));

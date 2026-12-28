@@ -11,6 +11,16 @@ namespace SmartXRay;
 /// <summary>One validated face reference image fetched from TMDB's fixed image host.</summary>
 public sealed record TmdbFaceImage(byte[] Bytes, string ContentType);
 
+public enum TmdbFaceFetchOutcome { Ok, NotFound, Unauthorized, Unavailable, Failed, NoKey }
+
+/// <summary>
+/// Result of one gated listing attempt. Profiles is the number of valid profile entries the
+/// listing advertised (not the number of downloaded images), so the caller can tell a complete
+/// small gallery from a failed or partially downloaded one.
+/// </summary>
+public sealed record TmdbFaceFetch(TmdbFaceImage[] Images, int Profiles, TmdbFaceFetchOutcome Outcome,
+    TimeSpan? RetryAfter = null);
+
 /// <summary>
 /// Explicit, gated face-reference image fetch. This is deliberately separate from the
 /// display-only TMDB cache: it never requests credits, never reads or writes
@@ -29,22 +39,31 @@ public sealed partial class Tmdb
         [property: JsonPropertyName("profiles")] PersonImageDto[]? Profiles);
 
     private sealed record PersonImageDto(
-        [property: JsonPropertyName("file_path")] string? FilePath);
+        [property: JsonPropertyName("file_path")] string? FilePath,
+        [property: JsonPropertyName("width")] int? Width = null,
+        [property: JsonPropertyName("height")] int? Height = null,
+        [property: JsonPropertyName("vote_average")] double? VoteAverage = null);
 
     /// <summary>
-    /// Fetches at most six validated primary/profile images for one person from
-    /// /person/{id}/images. No request is sent without the environment attestation and a
-    /// usable key; the caller (FaceReferences) additionally enforces the setting and the
-    /// eight-reference/per-actor limits. All failures are contained.
+    /// Fetches at most six validated images for one person from /person/{id}/images. No request
+    /// is sent without the environment attestation and a usable key; the caller (FaceReferences)
+    /// additionally enforces the setting and the eight-reference/per-actor limits. All failures
+    /// are contained and reported as an outcome so the caller can rotate candidates and back off.
     /// </summary>
-    public async Task<TmdbFaceImage[]> FetchFaceImagesAsync(int personId, CancellationToken ct)
+    public async Task<TmdbFaceImage[]> FetchFaceImagesAsync(int personId, CancellationToken ct) =>
+        (await FetchFaceImagesDetailedAsync(personId, ct).ConfigureAwait(false)).Images;
+
+    /// <summary>Detailed variant used by the fetch coordinator; no image bytes or paths are logged.</summary>
+    public async Task<TmdbFaceFetch> FetchFaceImagesDetailedAsync(int personId, CancellationToken ct)
     {
         var images = new List<TmdbFaceImage>(FaceImagesPerPerson);
-        if (personId <= 0 || !FaceReferenceSources.TmdbPermitted(_env)) return [];
+        if (personId <= 0 || !FaceReferenceSources.TmdbPermitted(_env))
+            return new([], 0, TmdbFaceFetchOutcome.NoKey);
         var key = ResolveKey();
-        if (key == null) return [];
+        if (key == null) return new([], 0, TmdbFaceFetchOutcome.NoKey);
         TrackKey(key);
-        if (AuthInvalid(key)) return [];
+        if (AuthInvalid(key))
+            return new([], 0, TmdbFaceFetchOutcome.Unauthorized, TimeSpan.FromSeconds(AuthBackoffSeconds));
         var now = _now();
         try
         {
@@ -57,11 +76,24 @@ public sealed partial class Tmdb
             using var listing = await _client.SendAsync(listingRequest, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (listing.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                _store.SaveTmdbAuth(key.Source, now, now + AuthBackoffSeconds);
+                _store.SaveTmdbAuth(AuthFingerprint(key), now, now + AuthBackoffSeconds);
                 _log.LogWarning("Smart X-Ray TMDB authentication rejected");
-                return [];
+                return new([], 0, TmdbFaceFetchOutcome.Unauthorized, TimeSpan.FromSeconds(AuthBackoffSeconds));
             }
-            if (!listing.IsSuccessStatusCode) return [];
+            if (listing.StatusCode == HttpStatusCode.NotFound)
+                return new([], 0, TmdbFaceFetchOutcome.NotFound);
+            if (!listing.IsSuccessStatusCode)
+            {
+                var code = listing.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
+                    ? listing.StatusCode : (HttpStatusCode?)null;
+                if (code is not null)
+                {
+                    // The shared Retry-After helper is defined on the display TMDB partial.
+                    var seconds = RetryAfter(listing, now);
+                    return new([], 0, TmdbFaceFetchOutcome.Unavailable, TimeSpan.FromSeconds(seconds));
+                }
+                return new([], 0, TmdbFaceFetchOutcome.Failed);
+            }
             var body = await ReadBoundedAsync(listing.Content, MaxFaceImagesJsonBytes, token).ConfigureAwait(false);
             _store.ClearTmdbAuth();
             var profiles = ParseFaceProfiles(body);
@@ -73,13 +105,14 @@ public sealed partial class Tmdb
                 {
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                     timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                    using var request = new HttpRequestMessage(HttpMethod.Get, FaceImageUri(profile));
+                    using var request = new HttpRequestMessage(HttpMethod.Get, FaceImageUri(profile.Path));
                     using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                     if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                     {
-                        _store.SaveTmdbAuth(key.Source, now, now + AuthBackoffSeconds);
+                        _store.SaveTmdbAuth(AuthFingerprint(key), now, now + AuthBackoffSeconds);
                         _log.LogWarning("Smart X-Ray TMDB authentication rejected");
-                        break;
+                        return new(images.ToArray(), profiles.Length, TmdbFaceFetchOutcome.Unauthorized,
+                            TimeSpan.FromSeconds(AuthBackoffSeconds));
                     }
                     if (!response.IsSuccessStatusCode) continue;
                     var bytes = await ReadBoundedAsync(response.Content, FaceReferenceSources.MaxReferenceBytes, timeout.Token).ConfigureAwait(false);
@@ -96,14 +129,18 @@ public sealed partial class Tmdb
                     _log.LogWarning("Smart X-Ray TMDB face image request failed ({Type})", ex.GetType().Name);
                 }
             }
+            return new(images.ToArray(), profiles.Length, TmdbFaceFetchOutcome.Ok);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { } // overall request budget
+        catch (OperationCanceledException) // overall request budget
+        {
+            return new(images.ToArray(), 0, TmdbFaceFetchOutcome.Unavailable, TimeSpan.FromSeconds(60));
+        }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidDataException)
         {
             _log.LogWarning("Smart X-Ray TMDB face reference request failed ({Type})", ex.GetType().Name);
+            return new(images.ToArray(), 0, TmdbFaceFetchOutcome.Failed);
         }
-        return images.ToArray();
     }
 
     private static Uri PersonImagesUri(int personId, Secret secret)
@@ -126,19 +163,34 @@ public sealed partial class Tmdb
         return uri;
     }
 
-    private static string[] ParseFaceProfiles(byte[] body)
+    /// <summary>
+    /// Validates profile metadata and orders usable images before selecting any. Higher-rated,
+    /// portrait-oriented images with enough resolution are preferred; entries without metadata
+    /// keep their listing order. Tiny images (under 100 px) are ignored when metadata is present.
+    /// </summary>
+    private static FaceProfile[] ParseFaceProfiles(byte[] body)
     {
         var dto = JsonSerializer.Deserialize<PersonImagesDto>(body, Importer.Json) ?? throw new JsonException();
-        var result = new List<string>(FaceImagesPerPerson);
+        var result = new List<FaceProfile>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        int index = 0;
         foreach (var row in dto.Profiles ?? [])
         {
             if (row is null) continue;
             var path = row.FilePath?.Trim() ?? "";
             if (!TmdbJson.Profile(path) || !seen.Add(path)) continue;
-            result.Add(path);
-            if (result.Count == FaceImagesPerPerson) break;
+            if (row.Width is int width && row.Height is int height && width > 0 && height > 0 &&
+                (width < 100 || height < 100)) continue;
+            result.Add(new(path, index++, row.Width, row.Height, row.VoteAverage));
         }
-        return result.ToArray();
+        return result.OrderByDescending(p => p.Score()).ThenBy(p => p.Index).ToArray();
+    }
+
+    private sealed record FaceProfile(string Path, int Index, int? Width, int? Height, double? VoteAverage)
+    {
+        public double Score() =>
+            (VoteAverage ?? 0) * 1000
+            + (Width is int w && Height is int h && h > w ? 500 : 0)
+            + Math.Min(Width ?? 0, Height ?? 0);
     }
 }

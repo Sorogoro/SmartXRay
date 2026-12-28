@@ -33,7 +33,7 @@ Only Jellyfin Web 12.4 is tested. See [web player and clients](docs/Web.en.md).
 
 ## Installation
 
-Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current package: **0.4.0.0**.
+Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current package: **0.4.1.0** (release candidate, not yet published; see the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md)).
 
 1. In the Jellyfin dashboard, open **Plugins → Repositories**, add this URL, and save:
 
@@ -41,7 +41,7 @@ Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; 
    https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
    ```
 
-2. Open the plugin catalog, install **Smart X-Ray 0.4.0.0**, and restart Jellyfin. Restart after adding the repository if it does not appear.
+2. Open the plugin catalog, install **Smart X-Ray 0.4.1.0** (or the newest version offered by the repository), and restart Jellyfin. Restart after adding the repository if it does not appear.
 3. Open **Plugins → Smart X-Ray**, review the libraries (all included by default), enable features, and save. External retrieval, local image analysis, face matching, and TMDB start off.
 4. Add the panel to Jellyfin Web: copy `src/Web/player.js` from the installed plugin directory to the Jellyfin Web directory as `smart-xray.js` and include `<script defer src="smart-xray.js"></script>` before `</body>`, or load it through the separate JavaScript Injector. The plugin does not modify Jellyfin Web files.
 5. Optional face recognition needs a separately installed Python environment and models; the package contains the worker scripts, but no Python environment or models. See [face recognition](docs/Gesichter.en.md).
@@ -54,14 +54,14 @@ Manual installation and upgrades: [INSTALL.en.md](INSTALL.en.md). Optional nativ
 
 1. **Scene data first.** Existing timelines from imports, `.smartxray.json` sidecars, or an optional catalog are used first; imported content is not verified.
 2. **Local analysis on demand.** Without scene data, face matching checks one requested 60-second window, triggered by playback events or **Minute prüfen** (Check minute) in the administration. Titles with scene data are skipped; no library scan runs.
-3. **Trickplay first.** Existing Trickplay images are used; no new previews are generated. FFmpeg sampling is opt-in when previews are missing or insufficient.
-4. **Estimates.** Face matches are marked **Geschätzt** (Estimated); scores are cosine similarities, not probabilities, and commercial-media accuracy is unverified. Only cast candidates are named; sampled faces are processed.
+3. **Trickplay first.** Existing Trickplay images are used; no new previews are generated. A hit needs two observations 0.5–12 s apart, so galleries with tile intervals above 12 s are skipped. FFmpeg sampling is opt-in when previews are missing or insufficient.
+4. **Estimates.** Face matches are marked **Geschätzt** (Estimated) and are flagged `estimated: true` in the API; scores are cosine similarities, not probabilities, and commercial-media accuracy is unverified. Only cast candidates are named; sampled faces are processed.
 5. **Optional TMDB.** TMDB adds missing cast, roles, and portraits for display only; it supplies no scene times or voices. TMDB face references are separate and opt-in.
 6. **Voices follow the audio track.** Original and dub voices appear for the active audio track when documented in imported scene data or entered manually. Smart X-Ray does not recognize speakers or infer voices from faces, roles, or TMDB; without a reported language, no dub voice is shown.
 
 ## Privacy, limitations and rights
 
-Face-match scores are similarities, not probabilities; commercial-media accuracy is unverified. Reference images are personal data and may be biometric special-category data. Jellyfin and legacy portraits are enabled reference sources by default with unverified provenance; opening a title in the administration can fetch and copy them even while face matching is off. Uploads require rights confirmation. Reference images, checked windows, and matches are stored; face windows do not expire automatically. TMDB display is off by default and needs a server-side key; its [terms](https://www.themoviedb.org/api-terms-of-use) prohibit ML/AI use. TMDB face references are opt-in and require self-attested written permission and `SMARTXRAY_TMDB_FACE_REFERENCES=1`.
+Face-match scores are similarities, not probabilities; commercial-media accuracy is unverified. Reference images are personal data and may be biometric special-category data. Jellyfin and legacy portraits are enabled reference sources by default with unverified provenance; opening a title in the administration can fetch and copy them even while face matching is off. Uploads require rights confirmation. Reference images, checked windows, and matches are stored; face windows do not expire automatically. TMDB display is off by default and needs a server-side key. Its [terms](https://www.themoviedb.org/api-terms-of-use) prohibit ML/AI use, including training, and do not provide a standard permission for it. TMDB face references are opt-in and must not be used unless an express written special agreement outside the standard API terms has been obtained; the software does not check it, and `SMARTXRAY_TMDB_FACE_REFERENCES=1` is only self-attestation. TMDB portraits can also reach local matching indirectly through Jellyfin images, the legacy cache, or admin uploads; the gates do not cover that path. TMDB references expire after 150 days and are removed at startup and in the background; when references are removed, all completed face windows are discarded. TMDB-only extra candidates require both the TMDB display and the full face gate; switching the display off discards completed windows containing `tm-` extras.
 
 ## Documentation
 
@@ -72,10 +72,10 @@ Every guide has a language switch at the top.
 | Setup | [Manual installation](INSTALL.en.md) · [Ubuntu/Debian installer](deploy/README.en.md) · [Plugin repository](repository/README.en.md) |
 | Clients and use | [Web player and clients](docs/Web.en.md) · [Face recognition](docs/Gesichter.en.md) · [TMDB](docs/TMDB.en.md) · [Alternate cuts](docs/Analyse.en.md) · [Scene catalog](docs/Dienst.en.md) |
 | Reference | [API](docs/API.en.md) · [Architecture](docs/Architektur.en.md) · [Benchmarks](docs/Benchmarks.en.md) · [Comparison](docs/Vergleich.en.md) |
-| Project | [Source analysis](docs/Bestand.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
+| Project | [Source analysis](docs/Bestand.en.md) · [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
 
 ## License and credits
 
-Copyright © 2026 Smart X-Ray contributors. Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Smart X-Ray builds on ideas from [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea), especially its approach to reference portraits; see the [source analysis](docs/Bestand.en.md) and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) for provenance. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
+Copyright © 2026 Smart X-Ray contributors. Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Smart X-Ray builds on ideas from [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea), especially its approach to reference portraits; see the [source analysis](docs/Bestand.en.md), the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) and the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) for provenance. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
 
 > This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
