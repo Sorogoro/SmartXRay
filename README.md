@@ -39,6 +39,11 @@ Die manuelle Installation aus dem ZIP-Archiv und ein Funktionstest sind in [INST
 - **Stimmen nach Tonspur.** Originalstimmen und belegte Synchronstimmen werden passend zur erkannten Audiospur angezeigt. Manuelle Korrekturen bleiben lokal.
 - **Standalone-Katalog.** Der optionale zentrale Szenendienst ist getrennt vom Plugin betreibbar und nutzt eigene Tokens. Er ist standardmäßig nicht angebunden.
 
+<img width="1200" height="836" alt="Screenshot 2026-12-28 022104" src="https://github.com/user-attachments/assets/5274822a-9b31-4549-b5c3-75f7a45a61ff" />
+<img width="1201" height="1111" alt="Screenshot 2026-12-28 022121" src="https://github.com/user-attachments/assets/657a6b2f-4ad6-46a3-bc8a-4e4ba2f3e6f2" />
+
+
+
 ## So arbeitet es
 
 1. **Lokale Daten zuerst.** Ein bestätigter Import hat Vorrang. Danach prüft der Hintergrunddienst Begleitdateien und den optionalen Szenenkatalog. Ohne belastbare Zuordnung bleibt die allgemeine Besetzung sichtbar.
