@@ -6,7 +6,7 @@
 
 Smart X-Ray ist ein eigenständiges, frühes Jellyfin-Plugin, das Besetzung, Rollen und belegte Stimmen für die aktuelle Szene anzeigt. Es arbeitet bedarfsgesteuert, ohne vollständigen Bibliotheksscan.
 
-> **Versionsstand.** Dieser Quellbaum hat die Version **0.5.0.0**. Das letzte veröffentlichte Plugin-Paket und der Repository-Eintrag bleiben **0.4.1.0**; ein 0.5.0.0-Paket ist noch nicht veröffentlicht. Der In-Szene-Tab, das erweiterte Charakter-/Stimmenmodell sowie die Behandlung maskierter Charaktere und Zwillinge gehören zu dieser Entwicklungsversion. Die neuen Funktionen auf Quellcodeebene beschreibt die [Anleitung zu In-Szene, Charakteren und Stimmen](docs/Szenen.md).
+> **Veröffentlichungsstand.** **0.5.0.0** ist auf `main` veröffentlicht, mit Tag `v0.5.0.0` markiert und über das Plugin-Repository verfügbar. Das Paket enthält den In-Szene-Player-Tab, das erweiterte Charakter-/Stimmenmodell sowie die Behandlung maskierter Charaktere und Zwillinge. Siehe [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md) und [Anleitung zu In-Szene, Charakteren und Stimmen](docs/Szenen.md).
 
 ## Funktionen
 
@@ -38,7 +38,7 @@ Getestet ist nur Jellyfin Web 12.4. Die Trias Info/Chapters/Queue ist nur bei Sw
 
 ## Installation
 
-Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles veröffentlichtes Paket: **0.4.1.0**; siehe [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md). Die Funktionen der [In-Szene-Anleitung](docs/Szenen.md) gehören zur Quellversion **0.5.0.0** und erfordern eine Installation aus dem aktuellen Quellcode-Build (oder ein künftiges Paket).
+Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles veröffentlichtes Paket: **0.5.0.0**; siehe [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md). **0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie verfügbar.**
 
 1. Im Jellyfin-Dashboard **Plugins → Repositories** öffnen, diese URL eintragen und speichern:
 
@@ -46,7 +46,7 @@ Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **1
    https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
    ```
 
-2. Den Plugin-Katalog öffnen, **Smart X-Ray 0.4.1.0** (oder die neueste im Repository angebotene Version) installieren und Jellyfin neu starten. Falls die neue Quelle nicht erscheint, nach dem Hinzufügen neu starten.
+2. Den Plugin-Katalog öffnen, **Smart X-Ray 0.5.0.0** (oder die neueste im Repository angebotene Version) installieren und Jellyfin neu starten. Falls die neue Quelle nicht erscheint, nach dem Hinzufügen neu starten.
 3. **Plugins → Smart X-Ray** öffnen, die Bibliotheken prüfen (standardmäßig sind alle enthalten), Funktionen aktivieren und speichern. Externer Abruf, lokale Bildanalyse, Gesichtsabgleich und TMDB sind anfangs aus.
 4. Das Panel in Jellyfin Web einbinden: `src/Web/player.js` aus dem installierten Plugin-Verzeichnis als `smart-xray.js` in das Jellyfin-Web-Verzeichnis kopieren und `<script defer src="smart-xray.js"></script>` vor `</body>` einfügen; alternativ über den separaten JavaScript Injector laden. Das Plugin verändert Jellyfin Web nicht selbst.
 5. Die optionale Gesichtserkennung braucht eine getrennt eingerichtete Python-Umgebung und Modelle; das Paket enthält die Worker-Skripte, aber keine Python-Umgebung und keine Modelle. Siehe [Gesichtserkennung](docs/Gesichter.md).
@@ -80,10 +80,10 @@ Jede Anleitung hat oben einen Sprachwechsel.
 | Einrichtung | [Manuelle Installation](INSTALL.md) · [Installer für Ubuntu/Debian](deploy/README.md) · [Plugin-Repository](repository/README.md) |
 | Clients und Nutzung | [In-Szene-Tab, Charaktere und Stimmen](docs/Szenen.md) · [Webplayer und Clients](docs/Web.md) · [Gesichtserkennung](docs/Gesichter.md) · [TMDB](docs/TMDB.md) · [Andere Schnittfassungen](docs/Analyse.md) · [Szenenkatalog](docs/Dienst.md) |
 | Referenz | [API](docs/API.md) · [Architektur](docs/Architektur.md) · [Messwerte](docs/Benchmarks.md) · [Vergleich](docs/Vergleich.md) |
-| Projekt | [Quellanalyse](docs/Bestand.md) · [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) · [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) · [Installer-Tests](tests/installer/README.md) |
+| Projekt | [Quellanalyse](docs/Bestand.md) · [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md) · [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) · [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) · [Installer-Tests](tests/installer/README.md) |
 
 ## Lizenz und Herkunft
 
-Copyright © 2026 Smart-X-Ray-Mitwirkende. Code und eigene Grafiken stehen unter GPL-3.0-only; siehe [LICENSE](LICENSE). Gesichtsmodelle: YuNet (MIT), SFace (Apache-2.0) aus dem OpenCV Zoo. Bildrechte Dritter bleiben unberührt. Smart X-Ray greift Ideen von [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea) auf, insbesondere den Ansatz für Referenzporträts; Herkunft und Abgrenzung stehen in der [Quellanalyse](docs/Bestand.md), im [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) und im [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md). Smart X-Ray ist nicht mit Jellyfin, Amazon oder TMDB verbunden und wird von ihnen nicht unterstützt.
+Copyright © 2026 Smart-X-Ray-Mitwirkende. Code und eigene Grafiken stehen unter GPL-3.0-only; siehe [LICENSE](LICENSE). Gesichtsmodelle: YuNet (MIT), SFace (Apache-2.0) aus dem OpenCV Zoo. Bildrechte Dritter bleiben unberührt. Smart X-Ray greift Ideen von [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea) auf, insbesondere den Ansatz für Referenzporträts; Herkunft und Abgrenzung stehen in der [Quellanalyse](docs/Bestand.md), im [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md), im [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) und im [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md). Smart X-Ray ist nicht mit Jellyfin, Amazon oder TMDB verbunden und wird von ihnen nicht unterstützt.
 
 > This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.

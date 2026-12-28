@@ -1,10 +1,10 @@
 **English** · [Deutsch](Benchmarks.md) · [Back to README](../README.md)
 
-# Benchmark measurements for Smart X-Ray 0.4.1.0
+# Benchmark measurements for Smart X-Ray 0.5.0.0
 
 **When a timeline already exists, FFmpeg and face recognition stay off.** The most important performance gain is the work that is skipped. The measurements so far do not demonstrate a general speedup of recognition. The comparison programs perform different work steps and test the assignment with known data.
 
-The measurements in this document were taken without model inference, without the optional local face recognition available since 0.2.0, without the optional TMDB display available since 0.3.0.0, and without the optional reference management available since 0.4.0.0. They describe display, storage, and image anchor preparation, not face recognition, TMDB requests, or the resolution, loading, and embedding of reference images. No measurement of CPU time, memory, latency, or accuracy for these features is available. This also applies to the 0.4.1.0 follow-up: fetch state, rotation, cooldowns, top-up, provenance trail, finding diagnostics, and periodic cleanup are technically tested but not measured.
+The measurements in this document were taken without model inference, without the optional local face recognition available since 0.2.0, without the optional TMDB display available since 0.3.0.0, and without the optional reference management available since 0.4.0.0. They describe display, storage, and image anchor preparation, not face recognition, TMDB requests, or the resolution, loading, and embedding of reference images. No measurement of CPU time, memory, latency, or accuracy for these features is available. This also applies to the 0.4.1.0 follow-up: fetch state, rotation, cooldowns, top-up, provenance trail, finding diagnostics, and periodic cleanup are technically tested but not measured. The 0.5.0.0 extension adds local character metadata, cast overlays, and the in-scene player sheet; it introduces no new scan or analysis workload, but its view and UI overhead were not benchmarked in this pass. The figures below remain the previous baseline.
 
 ## Comparison on the same dataset
 

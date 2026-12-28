@@ -40,9 +40,9 @@ Example with [Film.smartxray.json](../examples/Film.smartxray.json)
 
 With local face recognition enabled, estimated appearances can additionally appear for versions without a timeline. Their `source` carries the prefix `Lokaler Gesichtsabgleich · ` and names the image source, such as `Trickplay` or `FFmpeg`. In this case, `confidence` is the cosine similarity of the best portrait comparison and not a probability. For this, the display uses `faceThreshold`, not `minConfidence`. Without enabled face recognition, stored estimates are not delivered. A timeline with at least one appearance takes precedence. A timeline with an empty `scenes` list can be merged with estimates; the estimates remain stored outside `timelines`. A `GET` on this route does not trigger face recognition.
 
-## In-scene, characters and voices (unreleased)
+## In-scene, characters and voices
 
-The unreleased extension adds optional character metadata and manual cast corrections. Existing fields and `smart-xray/1` documents remain valid. The full feature, rights and acceptance description is in the [in-scene, character and voice guide](Szenen.en.md).
+Version 0.5.0.0 adds optional character metadata and manual cast corrections. Existing fields and `smart-xray/1` documents remain valid. The full feature, rights and acceptance description is in the [in-scene, character and voice guide](Szenen.en.md).
 
 Each entry of `GET /SmartXRay/Items/{itemId}` additionally contains:
 
@@ -83,7 +83,7 @@ Manual cast corrections are managed separately from the scene timeline:
 `null` does not force a value; `aliases: []` clears the manual aliases. `assignment` is `confirmed` or `estimated`. Without it, a masked assignment defaults to estimated. Unknown role keys, invalid IDs, more than 20 aliases, names over the allowed length or invalid assignment values return 400. The body is limited by the normal request limits.
 - `DELETE /SmartXRay/Items/{itemId}/Cast/{key}` (`RequiresElevation`) removes the override; 204 when removed, 404 for an unknown role/override. Overrides are also removed when a replacement import gives the role a different identity or the file version changes.
 
-An actor credited as several distinct characters is treated as ambiguous for face-derived scene display: stored face hits for that actor are not mapped to one of those roles, so the general cast remains. Twins played by different actors are matched with a higher worker margin of 0.15 when both top candidates share a documented `twinGroup`; otherwise the hit is discarded. This changes no reference rights, source gates or retention. See [architecture](Architektur.en.md#characters-voices-and-twins-unreleased).
+An actor credited as several distinct characters is treated as ambiguous for face-derived scene display: stored face hits for that actor are not mapped to one of those roles, so the general cast remains. Twins played by different actors are matched with a higher worker margin of 0.15 when both top candidates share a documented `twinGroup`; otherwise the hit is discarded. This changes no reference rights, source gates or retention. See [architecture](Architektur.en.md#characters-voices-and-twins).
 
 ## Local face recognition
 

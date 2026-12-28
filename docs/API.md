@@ -38,9 +38,9 @@ Beispiel mit [Film.smartxray.json](../examples/Film.smartxray.json)
 
 Bei aktivierter lokaler Gesichtserkennung können für Fassungen ohne Zeitachse zusätzlich geschätzte Auftritte erscheinen. Deren `source` trägt das Präfix `Lokaler Gesichtsabgleich · ` und nennt die Bildquelle, etwa `Trickplay` oder `FFmpeg`. `confidence` ist in diesem Fall die Kosinus-Ähnlichkeit des besten Porträtvergleichs und keine Wahrscheinlichkeit. Die Anzeige verwendet dafür `faceThreshold`, nicht `minConfidence`. Ohne aktivierte Gesichtserkennung werden gespeicherte Schätzungen nicht ausgeliefert. Eine Zeitachse mit mindestens einem Auftritt hat Vorrang. Eine Zeitachse mit leerer `scenes`-Liste kann mit Schätzungen zusammengeführt werden; die Schätzungen bleiben außerhalb von `timelines` gespeichert. Ein `GET` auf diese Route löst keine Gesichtserkennung aus.
 
-## In-Szene, Charaktere und Stimmen (unveröffentlicht)
+## In-Szene, Charaktere und Stimmen
 
-Die unveröffentlichte Erweiterung ergänzt optionale Charakterdaten und manuelle Besetzungskorrekturen. Bestehende Felder und `smart-xray/1`-Dokumente bleiben gültig. Die vollständige Funktions-, Rechte- und Abnahmebeschreibung steht in der [Anleitung zu In-Szene, Charakteren und Stimmen](Szenen.md).
+Version 0.5.0.0 ergänzt optionale Charakterdaten und manuelle Besetzungskorrekturen. Bestehende Felder und `smart-xray/1`-Dokumente bleiben gültig. Die vollständige Funktions-, Rechte- und Abnahmebeschreibung steht in der [Anleitung zu In-Szene, Charakteren und Stimmen](Szenen.md).
 
 Jeder Eintrag von `GET /SmartXRay/Items/{itemId}` enthält zusätzlich:
 
@@ -81,7 +81,7 @@ Manuelle Besetzungskorrekturen werden getrennt von der Szenenzeitachse geführt:
 `null` erzwingt keinen Wert; `aliases: []` leert die manuellen Alternativnamen. `assignment` ist `confirmed` oder `estimated`. Ohne Angabe gilt bei maskierten Figuren wieder die Schätzung. Unbekannte Rollenschlüssel, ungültige IDs, mehr als 20 Alternativnamen, zu lange Namen oder ungültige Zuordnungswerte ergeben 400. Für den Body gelten die üblichen Request-Grenzen.
 - `DELETE /SmartXRay/Items/{itemId}/Cast/{key}` (`RequiresElevation`) entfernt die Überschreibung; 204 bei Entfernung, 404 bei unbekannter Rolle/Überschreibung. Überschreibungen werden außerdem entfernt, wenn ein Ersatzimport der Rolle eine andere Identität gibt oder die Dateifassung wechselt.
 
-Ein Darsteller, der mehreren unterschiedlichen Charakteren zugeordnet ist, gilt für die gesichtsbasierte Szenenanzeige als mehrdeutig: Gespeicherte Gesichtstreffer dieses Darstellers werden keiner dieser Rollen zugeordnet; die allgemeine Besetzung bleibt. Zwillinge mit verschiedenen Darstellern werden mit einer höheren Worker-Marge von 0,15 abgeglichen, wenn beide besten Kandidaten derselben belegten `twinGroup` angehören; andernfalls wird der Treffer verworfen. Rechte, Quellen-Gates und Aufbewahrung der Referenzen ändern sich dadurch nicht. Siehe [Architektur](Architektur.md#charaktere-stimmen-und-zwillinge-unveröffentlicht).
+Ein Darsteller, der mehreren unterschiedlichen Charakteren zugeordnet ist, gilt für die gesichtsbasierte Szenenanzeige als mehrdeutig: Gespeicherte Gesichtstreffer dieses Darstellers werden keiner dieser Rollen zugeordnet; die allgemeine Besetzung bleibt. Zwillinge mit verschiedenen Darstellern werden mit einer höheren Worker-Marge von 0,15 abgeglichen, wenn beide besten Kandidaten derselben belegten `twinGroup` angehören; andernfalls wird der Treffer verworfen. Rechte, Quellen-Gates und Aufbewahrung der Referenzen ändern sich dadurch nicht. Siehe [Architektur](Architektur.md#charaktere-stimmen-und-zwillinge).
 
 ## Lokale Gesichtserkennung
 

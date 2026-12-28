@@ -4,7 +4,7 @@
 
 This folder provides the Smart X-Ray plugin as a Jellyfin plugin repository. The actual source code development takes place in the rest of the repository; only the artifacts provided for Jellyfin 12.4 are located here.
 
-**Current state:** **0.4.1.0 is released.** `manifest.json`, `SHA256SUMS`, and `SmartXRay-0.4.1.0.zip` are available; the manifest lists **0.4.1.0 as the current version**. Tag `v0.4.1.0` marks this state; **0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history**. The previous tag `v0.4.0.0` marks the prior state.
+**Current state:** **0.5.0.0 is released.** `manifest.json`, `SHA256SUMS`, and `SmartXRay-0.5.0.0.zip` are available; the manifest lists **0.5.0.0 as the current version**. Tag `v0.5.0.0` marks this state; **0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history**. The previous tag `v0.4.1.0` marks the prior state.
 
 ## Adding in Jellyfin
 
@@ -14,20 +14,20 @@ This folder provides the Smart X-Ray plugin as a Jellyfin plugin repository. The
    `https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json`
 
 3. Save it and search the plugin catalog for **Smart X-Ray**.
-4. Install **Smart X-Ray 0.4.1.0** and restart Jellyfin if the dashboard asks you to.
+4. Install **Smart X-Ray 0.5.0.0** and restart Jellyfin if the dashboard asks you to.
 
 The URL points to the manifest in this repository. A Git repository link or a commit link does not work in Jellyfin; Jellyfin expects the JSON manifest file.
 
-Note: In Jellyfin 12.4, it may be necessary to restart the server once after adding or changing the repository URL before the plugin catalog loads the new source. After the plugin installation, a restart is required to activate the plugin. The repository installation was tested with a fresh Jellyfin 12.4.0 instance for 0.4.0.0 (manifest loaded, ZIP verified against its MD5 checksum, extracted, and the plugin loaded as **Active** after the restart). For 0.4.1.0, package, manifest, and checksums were built and published with tag `v0.4.1.0`; a separate final catalog test is not documented. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide invents none.
+Note: In Jellyfin 12.4, it may be necessary to restart the server once after adding or changing the repository URL before the plugin catalog loads the new source. After the plugin installation, a restart is required to activate the plugin. The repository installation was tested with a fresh Jellyfin 12.4.0 instance for 0.4.0.0 (manifest loaded, ZIP verified against its MD5 checksum, extracted, and the plugin loaded as **Active** after the restart). For 0.5.0.0, package, manifest, and checksums were built and published with tag `v0.5.0.0`; a separate final catalog test is not documented. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide invents none.
 
-The manifest lists **0.4.1.0 as the current version**. **0.4.0.0, 0.3.0.0, and 0.2.0.0 are retained as older versions**. Jellyfin selects based on version and target ABI.
+The manifest lists **0.5.0.0 as the current version**. **0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 are retained as older versions**. Jellyfin selects based on version and target ABI.
 
 The English guides are maintained in the source repository; the plugin ZIP contains the German guides.
 
 ## Contents
 
-- `manifest.json` – Jellyfin plugin catalog with plugin ID, versions, target ABI `12.4.0.0`, download URLs, and MD5 checksums. The manifest lists **0.4.1.0** as current; 0.4.0.0, 0.3.0.0, and 0.2.0.0 are the previous versions. Tag `v0.4.1.0` marks the state.
-- `SmartXRay-0.4.1.0.zip` – published 0.4.1.0 package (DLL, `meta.json`, icon, web player script, documentation, and Python worker). The DLL is located directly at the archive root for the Jellyfin installer.
+- `manifest.json` – Jellyfin plugin catalog with plugin ID, versions, target ABI `12.4.0.0`, download URLs, and MD5 checksums. The manifest lists **0.5.0.0** as current; 0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 are the previous versions. Tag `v0.5.0.0` marks the state.
+- `SmartXRay-0.5.0.0.zip` – published 0.5.0.0 package (DLL, `meta.json`, icon, web player script, documentation, examples, and Python worker). The DLL is located directly at the archive root for the Jellyfin installer.
 - `SmartXRay-0.4.0.0.zip`, `SmartXRay-0.3.0.0.zip`, `SmartXRay-0.2.0.0.zip` – previous versions for history, provided they are offered in the manifest.
 - `SHA256SUMS` – additional SHA-256 checksums for the files located here.
 
@@ -41,17 +41,17 @@ The brand image is located in the repository root in two versions: `icon.png` (s
 
 For native Ubuntu/Debian installations with systemd, [`deploy/install.sh`](../deploy/install.sh) is available. The installer adds this repository, installs the current version through the Jellyfin API, sets up optional face recognition, and checks the service. It enables neither face recognition nor reference sources, sets no TMDB key, and does not set `SMARTXRAY_TMDB_FACE_REFERENCES`.
 
-The tag `v0.4.1.0` is released. The installer script is unchanged from 0.4.0.0. Usage:
+The tag `v0.5.0.0` is released. The installer script is unchanged from 0.4.0.0. Usage:
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \
-  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.1.0/deploy/install.sh
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.5.0.0/deploy/install.sh
 less /tmp/smartxray-install.sh
 sudo bash /tmp/smartxray-install.sh --dry-run
 sudo bash /tmp/smartxray-install.sh
 ```
 
-The tag pins the installer script; the plugin version comes from the manifest. To pin the installed plugin version, use `--plugin-version 0.4.1.0`. Options, rollback, and test limits are described in [the installer guide](../deploy/README.en.md). The installer is unchanged from 0.3.0.0 and selects the newest compatible version from the manifest unless a version is pinned. It is the alternative to manual selection in the Jellyfin plugin catalog; both paths install the same repository package.
+The tag pins the installer script; the plugin version comes from the manifest. To pin the installed plugin version, use `--plugin-version 0.5.0.0`. Options, rollback, and test limits are described in [the installer guide](../deploy/README.en.md). The installer is unchanged from 0.3.0.0 and selects the newest compatible version from the manifest unless a version is pinned. It is the alternative to manual selection in the Jellyfin plugin catalog; both paths install the same repository package.
 
 ## Updating
 

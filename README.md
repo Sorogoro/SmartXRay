@@ -6,7 +6,7 @@
 
 Smart X-Ray is an independent, early-stage Jellyfin plugin that shows cast, roles and documented voices for the current scene. It works on demand, without a library-wide scan.
 
-> **Version status.** This source tree is version **0.5.0.0**. The latest published plugin package and repository entry remain **0.4.1.0**; a 0.5.0.0 package has not yet been published. The in-scene tab, extended character/voice model, and masked-character and twin handling below belong to this development version. Use the [in-scene, character and voice guide](docs/Szenen.en.md) for the new source-level functionality.
+> **Release status.** **0.5.0.0** is released on `main`, tagged `v0.5.0.0`, and available through the plugin repository. The package includes the in-scene player tab, extended character/voice model, and masked-character and twin handling. See the [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md) and the [in-scene, character and voice guide](docs/Szenen.en.md).
 
 ## Features
 
@@ -38,7 +38,7 @@ Only Jellyfin Web 12.4 is tested. The Info/Chapters/Queue triad is verified only
 
 ## Installation
 
-Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current published package: **0.4.1.0**; see the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md). The features in the [in-scene guide](docs/Szenen.en.md) belong to source version **0.5.0.0** and require installing the current source build (or waiting for a future package).
+Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current published package: **0.5.0.0**; see the [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md). **0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain available as history.**
 
 1. In the Jellyfin dashboard, open **Plugins → Repositories**, add this URL, and save:
 
@@ -46,7 +46,7 @@ Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; 
    https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
    ```
 
-2. Open the plugin catalog, install **Smart X-Ray 0.4.1.0** (or the newest version offered by the repository), and restart Jellyfin. Restart after adding the repository if it does not appear.
+2. Open the plugin catalog, install **Smart X-Ray 0.5.0.0** (or the newest version offered by the repository), and restart Jellyfin. Restart after adding the repository if it does not appear.
 3. Open **Plugins → Smart X-Ray**, review the libraries (all included by default), enable features, and save. External retrieval, local image analysis, face matching, and TMDB start off.
 4. Add the panel to Jellyfin Web: copy `src/Web/player.js` from the installed plugin directory to the Jellyfin Web directory as `smart-xray.js` and include `<script defer src="smart-xray.js"></script>` before `</body>`, or load it through the separate JavaScript Injector. The plugin does not modify Jellyfin Web files.
 5. Optional face recognition needs a separately installed Python environment and models; the package contains the worker scripts, but no Python environment or models. See [face recognition](docs/Gesichter.en.md).
@@ -80,10 +80,10 @@ Every guide has a language switch at the top.
 | Setup | [Manual installation](INSTALL.en.md) · [Ubuntu/Debian installer](deploy/README.en.md) · [Plugin repository](repository/README.en.md) |
 | Clients and use | [In-scene tab, characters and voices](docs/Szenen.en.md) · [Web player and clients](docs/Web.en.md) · [Face recognition](docs/Gesichter.en.md) · [TMDB](docs/TMDB.en.md) · [Alternate cuts](docs/Analyse.en.md) · [Scene catalog](docs/Dienst.en.md) |
 | Reference | [API](docs/API.en.md) · [Architecture](docs/Architektur.en.md) · [Benchmarks](docs/Benchmarks.en.md) · [Comparison](docs/Vergleich.en.md) |
-| Project | [Source analysis](docs/Bestand.en.md) · [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
+| Project | [Source analysis](docs/Bestand.en.md) · [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md) · [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
 
 ## License and credits
 
-Copyright © 2026 Smart X-Ray contributors. Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Smart X-Ray builds on ideas from [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea), especially its approach to reference portraits; see the [source analysis](docs/Bestand.en.md), the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) and the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) for provenance. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
+Copyright © 2026 Smart X-Ray contributors. Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Smart X-Ray builds on ideas from [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea), especially its approach to reference portraits; see the [source analysis](docs/Bestand.en.md), the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md), the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) and the [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md) for provenance. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
 
 > This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.

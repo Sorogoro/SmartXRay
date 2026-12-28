@@ -170,7 +170,7 @@ The complete response structure is in [the API guide](API.en.md#display).
 
 ## Cache, retention periods, and cleanup
 
-The TMDB display enrichment extends SQLite additively with `tmdb_cache` (schema 3; overall schema since 0.4.1.0: 5, since 0.4.0.0: 4). The table has the keys `key` and stores `state`, `doc`, `fetched`, `nextAttempt`, and `attempts`. No scenes, appearance times, language roles, images, or key values are stored in the table. Display portraits are stored separately under `<DataPath>/smart-xray/tmdb/portraits/`. Overall schema 5 additionally comprises `face_reference_fetches` as well as `face_windows.ref_sources` and `face_windows.diag`; the unreleased character extension raises the schema to 6 with the additive table `cast_edits` (see [Architecture](Architektur.en.md#sqlite-schema-6)).
+The TMDB display enrichment extends SQLite additively with `tmdb_cache` (schema 3; overall schema since 0.4.1.0: 5, since 0.4.0.0: 4). The table has the keys `key` and stores `state`, `doc`, `fetched`, `nextAttempt`, and `attempts`. No scenes, appearance times, language roles, images, or key values are stored in the table. Display portraits are stored separately under `<DataPath>/smart-xray/tmdb/portraits/`. Overall schema 5 additionally comprises `face_reference_fetches` as well as `face_windows.ref_sources` and `face_windows.diag`; the 0.5.0.0 character extension raises the schema to 6 with the additive table `cast_edits` (see [Architecture](Architektur.en.md#sqlite-schema-6)).
 
 - **Freshness 30 days.** Successfully retrieved credits are used for 30 days without a new retrieval. Afterwards, they are updated on the next demand.
 - **Stale display up to 180 days.** If an update fails, a valid older state remains usable up to the hard limit of 180 days and continues to be displayed. For new views, it is no longer used from 180 days onward; the next cleanup removes it and invalidates the views.
@@ -228,7 +228,7 @@ If one condition is missing, the **TMDB-Referenzen laden** button is disabled an
 
 ### Compliance – quick overview
 
-| Requirement | Implementation in Smart X-Ray 0.4.1.0 | Open point |
+| Requirement | Implementation in Smart X-Ray 0.5.0.0 | Open point |
 |---|---|---|
 | ML/AI use prohibited by §1.C; no standard permission | TMDB reference source off by default; gate for reference retrieval and – only while the display is active – TMDB additional candidates; admin request only; separate storage; display portraits never used as reference images; no training/validation use | Written special agreement is confirmed only by self-attestation, not verified; interpretation of §1.C for inference; scope of the agreement (credits as candidates, cached copies); indirect origin via Jellyfin/legacy cache/uploads is not covered by the gates |
 | Derivatives/embeddings (§1.C) | Embeddings and face crops are not persisted; no transfer of TMDB data to third parties | §1.C prohibits derivatives; whether embeddings, excerpts, or similar derived uses would be permissible is unclear; a special agreement would have to clarify this |

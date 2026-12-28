@@ -2,7 +2,7 @@
 
 # In-scene tab, characters and voices
 
-This page describes the Smart X-Ray **0.5.0.0** source version with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. The latest published package remains **0.4.1.0**; the 0.5.0.0 package has not yet been published in the plugin repository. The existing database and `smart-xray/1` documents remain usable.
+This page describes the released Smart X-Ray **0.5.0.0** with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. Version 0.5.0.0 is published through the plugin repository (tag `v0.5.0.0`); 0.4.1.0 and older versions remain available as history. The existing database and `smart-xray/1` documents remain usable.
 
 ## 1. Player integration and client status
 
@@ -112,7 +112,7 @@ In the display JSON, each entry contains the previous fields plus:
 | `assignmentCertainty` | `confirmed` or `estimated`. Scene presence can additionally be marked as a face estimate through `estimated` and `source`. |
 | `originalVoices[]`, `dubVoices[]` | Complete lists of documented voices for the original track and the active audio language. `originalVoice`/`dubVoice` still contain the first voice for older clients. |
 
-The complete API description is in the [API documentation](API.en.md#in-scene-characters-and-voices-unreleased).
+The complete API description is in the [API documentation](API.en.md#in-scene-characters-and-voices).
 
 ## 3. Voices for animation and dubs
 
@@ -214,7 +214,7 @@ The first is the previous role-keyed location. The second allows a shared image 
 - Old databases are migrated additively on open. The previous schema-5 tests are updated to schema 6; one test opens a database with a foreign marker and `user_version=5`, verifies that its data is retained, and checks the new version.
 - Old `smart-xray/1` documents without `characters` and the new `people` fields remain valid. Scene and voice output then contains the previous values; `characterId` equals the role key, `actorId` is derived from the name, and the assignment counts as `confirmed`.
 - A backup before upgrading is still recommended. Downgrading to an older plugin version is not intended; old versions ignore the new table and do not know the new JSON fields.
-- Package **0.4.1.0** remains the latest published state; this tree is source version **0.5.0.0**. A 0.5.0.0 release must update package, manifest, checksums and release documentation together; that is not part of this change.
+- Version **0.5.0.0** is published on `main` with tag `v0.5.0.0`; package, manifest, checksums and this documentation were updated together. The previous package **0.4.1.0** and older releases remain available as history.
 
 ## 10. Acceptance and test status
 
@@ -231,6 +231,7 @@ The first is the previous role-keyed location. The second allows a shared image 
 | Migration | additive schema-6 migration, retention of a foreign marker, old timeline format | passed |
 | Example documents | all three shipped examples parse | passed |
 | Face worker (Python) | 14 offline tests including twin margin and protocol validation | passed |
+| Installer (syntax, helper mock, Bash sandbox) | run without a real Jellyfin for 0.5.0.0 | **8/8 passed**; real Jellyfin API test skipped |
 | Player web tests | see the [web player documentation](Web.en.md#tests); results for this state are recorded there | **45/45 passed** (12 new, 33 existing) |
 
 ### Not or only partially tested

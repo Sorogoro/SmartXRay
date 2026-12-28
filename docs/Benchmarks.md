@@ -1,10 +1,10 @@
 [English](Benchmarks.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
 
-# Messwerte für Smart X-Ray 0.4.1.0
+# Messwerte für Smart X-Ray 0.5.0.0
 
 **Bei einer vorhandenen Zeitachse bleiben FFmpeg und Gesichtserkennung aus.** Der wichtigste Leistungsgewinn ist die ausgelassene Arbeit. Die bisherigen Messungen belegen keine allgemeine Beschleunigung der Erkennung. Die Vergleichsprogramme führen unterschiedliche Arbeitsschritte aus und testen die Zuordnung mit bekannten Daten.
 
-Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung, ohne die seit 0.3.0.0 optionale TMDB-Anzeige und ohne die seit 0.4.0.0 optionale Referenzverwaltung erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung, TMDB-Anfragen oder das Auflösen, Laden und Einbetten von Referenzbildern. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor. Das gilt auch für die 0.4.1.0-Nachbesserung: Abrufstatus, Rotation, Cooldowns, Top-up, Herkunftsspur, Befunddiagnose und periodische Bereinigung sind technisch geprüft, aber nicht gemessen.
+Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung, ohne die seit 0.3.0.0 optionale TMDB-Anzeige und ohne die seit 0.4.0.0 optionale Referenzverwaltung erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung, TMDB-Anfragen oder das Auflösen, Laden und Einbetten von Referenzbildern. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor. Das gilt auch für die 0.4.1.0-Nachbesserung: Abrufstatus, Rotation, Cooldowns, Top-up, Herkunftsspur, Befunddiagnose und periodische Bereinigung sind technisch geprüft, aber nicht gemessen. Die 0.5.0.0-Erweiterung ergänzt lokale Charakterdaten, Besetzungsüberschreibungen und das In-Szene-Player-Sheet; sie führt keinen neuen Scan- oder Analyseaufwand ein, ihre View- und UI-Kosten wurden in diesem Lauf jedoch nicht gemessen. Die folgenden Werte bleiben die bisherige Messgrundlage.
 
 ## Vergleich am gleichen Datensatz
 

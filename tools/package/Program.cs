@@ -17,12 +17,17 @@ var package = new Dictionary<string,string> {
     [dest+"docs/API.md"]="docs/API.md",[dest+"docs/Architektur.md"]="docs/Architektur.md",
     [dest+"docs/Änderungsbericht-0.4.0.0.md"]="docs/Änderungsbericht-0.4.0.0.md",
     [dest+"docs/Änderungsbericht-0.4.1.0.md"]="docs/Änderungsbericht-0.4.1.0.md",
+    [dest+"docs/Änderungsbericht-0.5.0.0.md"]="docs/Änderungsbericht-0.5.0.0.md",
+    [dest+"docs/Änderungsbericht-0.5.0.0.en.md"]="docs/Änderungsbericht-0.5.0.0.en.md",
+    [dest+"docs/Szenen.md"]="docs/Szenen.md",[dest+"docs/Szenen.en.md"]="docs/Szenen.en.md",
     [dest+"face-worker/worker.py"]="face-worker/worker.py",
     [dest+"face-worker/requirements.txt"]="face-worker/requirements.txt",
     [dest+"face-worker/setup.sh"]="face-worker/setup.sh",
     [dest+"face-worker/setup.ps1"]="face-worker/setup.ps1",
     [dest+"docs/Gesichter.md"]="docs/Gesichter.md",
-    [dest+"examples/Film.smartxray.json"]="examples/Film.smartxray.json"
+    [dest+"examples/Film.smartxray.json"]="examples/Film.smartxray.json",
+    [dest+"examples/Animation.smartxray.json"]="examples/Animation.smartxray.json",
+    [dest+"examples/MaskedTwins.smartxray.json"]="examples/MaskedTwins.smartxray.json"
 };
 void Write(string filename, Dictionary<string,string> files)
 {

@@ -168,7 +168,7 @@ Die vollständige Antwortstruktur steht in [API.md](API.md#anzeige).
 
 ## Cache, Fristen und Bereinigung
 
-Die TMDB-Anzeige-Anreicherung ergänzt SQLite additiv um `tmdb_cache` (Schema 3; Gesamtschema seit 0.4.1.0: 5, seit 0.4.0.0: 4). Die Tabelle hat die Schlüssel `key` und speichert `state`, `doc`, `fetched`, `nextAttempt` und `attempts`. Es werden keine Szenen, Auftrittszeiten, Sprachrollen, Bilder oder Schlüsselwerte in der Tabelle abgelegt. Anzeige-Porträts liegen separat unter `<DataPath>/smart-xray/tmdb/portraits/`. Das Gesamtschema 5 umfasst zusätzlich `face_reference_fetches` sowie `face_windows.ref_sources` und `face_windows.diag`; die unveröffentlichte Charaktererweiterung hebt das Schema mit der additiven Tabelle `cast_edits` auf 6 (siehe [Architektur](Architektur.md#sqlite-schema-6)).
+Die TMDB-Anzeige-Anreicherung ergänzt SQLite additiv um `tmdb_cache` (Schema 3; Gesamtschema seit 0.4.1.0: 5, seit 0.4.0.0: 4). Die Tabelle hat die Schlüssel `key` und speichert `state`, `doc`, `fetched`, `nextAttempt` und `attempts`. Es werden keine Szenen, Auftrittszeiten, Sprachrollen, Bilder oder Schlüsselwerte in der Tabelle abgelegt. Anzeige-Porträts liegen separat unter `<DataPath>/smart-xray/tmdb/portraits/`. Das Gesamtschema 5 umfasst zusätzlich `face_reference_fetches` sowie `face_windows.ref_sources` und `face_windows.diag`; die 0.5.0.0-Charaktererweiterung hebt das Schema mit der additiven Tabelle `cast_edits` auf 6 (siehe [Architektur](Architektur.md#sqlite-schema-6)).
 
 - **Frische 30 Tage.** Erfolgreich abgerufene Credits werden 30 Tage ohne neuen Abruf verwendet. Danach wird beim nächsten Bedarf aktualisiert.
 - **Stale-Anzeige bis 180 Tage.** Schlägt eine Aktualisierung fehl, bleibt ein gültiger alter Stand bis zur harten Grenze von 180 Tagen nutzbar und wird weiter angezeigt. Für neue Ansichten wird er ab 180 Tagen nicht mehr verwendet; die nächste Bereinigung entfernt ihn und invalidiert die Ansichten.
@@ -226,7 +226,7 @@ Fehlt eine Bedingung, ist der Button **TMDB-Referenzen laden** deaktiviert und d
 
 ### Einhaltung – Kurzübersicht
 
-| Anforderung | Umsetzung in Smart X-Ray 0.4.1.0 | Offener Punkt |
+| Anforderung | Umsetzung in Smart X-Ray 0.5.0.0 | Offener Punkt |
 |---|---|---|
 | ML/KI-Nutzung nach §1.C untersagt; keine Standardfreigabe | TMDB-Referenzquelle standardmäßig aus; Gate für Referenzabruf und – nur bei aktiver Anzeige – TMDB-Zusatzkandidaten; nur Admin-Anfrage; getrennte Ablage; keine Verwendung der Anzeige-Porträts als Referenzbilder; keine Trainings-/Validierungsnutzung | Schriftliche Sondervereinbarung wird nur per Selbstauskunft bestätigt, nicht geprüft; Auslegung von §1.C für Inferenz; Umfang der Vereinbarung (Credits als Kandidaten, Cache-Kopien); indirekte Herkunft über Jellyfin/Altbestand/Uploads wird von den Gates nicht erfasst |
 | Ableitungen/Embeddings (§1.C) | Einbettungen und Gesichtsausschnitte werden nicht persistiert; keine Weitergabe von TMDB-Daten an Dritte | §1.C untersagt Ableitungen; ob Embeddings, Ausschnitte oder ähnliche abgeleitete Nutzungen zulässig wären, ist unklar; eine Sondervereinbarung müsste dies klären |

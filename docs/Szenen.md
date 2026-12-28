@@ -2,7 +2,7 @@
 
 # In-Szene-Tab, Charaktere und Stimmen
 
-Diese Seite beschreibt die Smart-X-Ray-Quellversion **0.5.0.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Der letzte veröffentlichte Paketstand bleibt **0.4.1.0**; das 0.5.0.0-Paket ist noch nicht im Plugin-Repository veröffentlicht. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
+Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.0.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Version 0.5.0.0 ist über das Plugin-Repository verfügbar (Tag `v0.5.0.0`); 0.4.1.0 und ältere Versionen bleiben als Historie verfügbar. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
 
 ## 1. Player-Integration und Clientstatus
 
@@ -112,7 +112,7 @@ Die JSON-Antwort der Anzeige enthält pro Eintrag neben den bisherigen Feldern:
 | `assignmentCertainty` | `confirmed` oder `estimated`. Die Szenenanwesenheit kann zusätzlich über `estimated` und `source` als Gesichtsschätzung markiert sein. |
 | `originalVoices[]`, `dubVoices[]` | Vollständige Listen der belegten Stimmen für die Originalspur bzw. die aktive Tonsprache. `originalVoice`/`dubVoice` enthalten weiterhin die erste Stimme für ältere Clients. |
 
-Die vollständige API-Beschreibung steht in der [API-Dokumentation](API.md#in-szene-charaktere-und-stimmen-unveröffentlicht).
+Die vollständige API-Beschreibung steht in der [API-Dokumentation](API.md#in-szene-charaktere-und-stimmen).
 
 ## 3. Stimmen für Animation und Synchronfassungen
 
@@ -214,7 +214,7 @@ Die erste Variante ist die bisherige rollenbezogene Ablage. Die zweite ermöglic
 - Alte Datenbanken werden beim Öffnen additiv migriert. Die vorhandenen Tests für Schema 5 werden auf Schema 6 angepasst; ein Test öffnet eine Datenbank mit Fremdmarke und `user_version=5`, prüft den Erhalt der Daten und die neue Version.
 - Alte `smart-xray/1`-Dokumente ohne `characters` und ohne die neuen `people`-Felder bleiben gültig. Die Szenen- und Stimmenausgabe enthält dann die bisherigen Werte; `characterId` entspricht dem Rollen-Schlüssel, `actorId` wird aus dem Namen abgeleitet, die Zuordnung gilt als `confirmed`.
 - Eine Sicherung vor dem Upgrade bleibt empfohlen. Ein Downgrade auf eine ältere Plugin-Version ist nicht vorgesehen; die neue Tabelle wird von alten Versionen ignoriert, die alte Version kennt die neuen JSON-Felder nicht.
-- Der Paketstand **0.4.1.0** bleibt der letzte veröffentlichte Stand; dieser Quellbaum hat Version **0.5.0.0**. Für eine 0.5.0.0-Veröffentlichung müssen Paket, Manifest, Prüfsummen und Release-Dokumentation gemeinsam angepasst werden; das ist nicht Teil dieser Änderung.
+- Version **0.5.0.0** ist auf `main` mit Tag `v0.5.0.0` veröffentlicht; Paket, Manifest, Prüfsummen und diese Dokumentation wurden gemeinsam aktualisiert. Das bisherige Paket **0.4.1.0** und ältere Releases bleiben als Historie verfügbar.
 
 ## 10. Abnahme und Teststand
 
@@ -231,6 +231,7 @@ Die erste Variante ist die bisherige rollenbezogene Ablage. Die zweite ermöglic
 | Migration | additive Schema-6-Migration, Erhalt einer Fremdmarke, altes Zeitachsenformat | bestanden |
 | Beispieldokumente | die drei ausgelieferten Beispiele lassen sich parsen | bestanden |
 | Face-Worker (Python) | 14 Offline-Tests einschließlich Twin-Marge und Protokollvalidierung | bestanden |
+| Installer (Syntax, Helfer-Mock, Bash-Sandbox) | Lauf ohne echtes Jellyfin für 0.5.0.0 | **8/8 bestanden**; realer Jellyfin-API-Test übersprungen |
 | Player-Webtests | siehe [Web-Player-Dokumentation](Web.md#tests); Ergebnisse werden dort mit diesem Stand geführt | **45/45 bestanden** (12 neu, 33 bestehend) |
 
 ### Nicht oder nur eingeschränkt geprüft
