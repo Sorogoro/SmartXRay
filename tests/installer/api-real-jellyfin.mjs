@@ -277,7 +277,7 @@ try {
   if (r.status !== 0) throw new Error(`install failed: ${r.stdout} ${r.stderr}`);
   eq(r.status, 0, 'helper install works');
   eq(r.kv.INSTALLED, '1', 'install request accepted');
-  eq(r.kv.VERSION, '0.3.0.0', 'install version');
+  eq(r.kv.VERSION, '0.4.0.0', 'install version');
   const pluginDir = await waitFor(() => {
     const dirs = findPluginDirs();
     return dirs.length > 0 ? dirs[0] : null;
