@@ -2,7 +2,7 @@
 
 # In-scene tab, characters and voices
 
-This page describes the released Smart X-Ray **0.5.3.0** with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. Version 0.5.3.0 is published through the plugin repository (tag `v0.5.3.0`); 0.5.2.0, 0.5.1.0, 0.5.0.0 and older versions remain available as history. The existing database and `smart-xray/1` documents remain usable.
+This page describes the released Smart X-Ray **0.5.4.0** with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. Version 0.5.4.0 is published through the plugin repository (tag `v0.5.4.0`); 0.5.3.0, 0.5.2.0, 0.5.1.0, 0.5.0.0 and older versions remain available as history. The existing database and `smart-xray/1` documents remain usable.
 
 ## 1. Player integration and client status
 
@@ -15,7 +15,7 @@ This page describes the released Smart X-Ray **0.5.3.0** with the **In scene** p
 - The previous X-Ray hover and pin behaviour remains available as an alternative.
 - Cards update during playback from the position, react to seeks and audio-track changes, and load only while the player area is visible. The existing six-second and race guards remain in force.
 - Mouse, touch and keyboard are supported: scrolling/swiping, focusable cards, Enter/Space for details, arrow/Home/End navigation in the tab bar and Escape to close with focus returned. Focus rings are visible, touch targets are at least 44 px, and `prefers-reduced-motion` is respected.
-- Since 0.5.3.0 the scene sheet sits at the lower left above the controls; it is at most 30 rem wide and 40 vh high, and its cards are 4.9–5.9 rem wide. Sheet, cards, and hover panel use a translucent glass look with blur (the hover panel remains 19 rem wide). On narrow displays the sheet becomes a full-width bottom sheet. The cards stay horizontal; the content is not converted into a desktop table.
+- Since 0.5.4.0 the scene sheet sits at the lower left above the controls; it is at most 30 rem wide and 40 vh high, and its cards are 4.9–5.9 rem wide. Sheet, cards, and hover panel use a translucent glass look with blur (the hover panel remains 19 rem wide). On narrow displays the sheet becomes a full-width bottom sheet. The cards stay horizontal; the content is not converted into a desktop table.
 
 The player also looks for a host tab list. If a player actually exposes a `role="tablist"` with suitable player sections, a tab can be attached there. Jellyfin Web 12.4 has no such bar. There the additional OSD button opens the player sheet with its own tab bar. No existing section named “Info”, “Chapters” or “Queue” is replaced or rebuilt.
 

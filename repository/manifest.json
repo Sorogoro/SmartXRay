@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/logo.png",
     "versions": [
       {
+        "version": "0.5.4.0",
+        "changelog": "Szenen-Sheet weiter über der Steuerleiste: Abstand zum unteren Rand jetzt 8 rem statt 4,75 rem; Höhenbegrenzung auf min(40vh, calc(100dvh - 9.25rem)) angepasst. Breite, Karten, Glasoptik, Wheel-Fix aus 0.5.3.0 und TMDB-Kennzeichnung unverändert. Tests: 46/46 DOM, 123/123 .NET mit optionalen Fixtures, 14/14 Python-Offline, 8/8 Installer ohne echtes Jellyfin; im JS-Injector hinterlegt.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.5.4.0.zip",
+        "checksum": "f62a06b8f558f126be883fb9d008869b",
+        "timestamp": "2026-12-28T21:18:54Z"
+      },
+      {
         "version": "0.5.3.0",
         "changelog": "Bugfix Mausrad: Scrollen in der X-Ray-Liste (Hover-Panel, Sheet und Host-Panel) änderte bisher zusätzlich die Videolautstärke. Ursache: Jellyfin Web 12.4 nutzt einen dokumentweiten Wheel-Listener für volumeUp/volumeDown; Smart X-Ray stoppte die Weitergabe nicht. Fix: passive Wheel-Listener auf #sxr-panel, #sxr-sheet und .sxr-host-panel mit stopPropagation; natives Listen-Scrollen bleibt erhalten, die Kartenreihe scrollt weiter horizontal. Keine Änderung an Szenen-, Gesichts-, TMDB-Logik oder Layout. Tests: 46/46 DOM (neuer Wheel-Test), 123/123 .NET mit optionalen Fixtures, 14/14 Python-Offline, 8/8 Installer ohne echtes Jellyfin; Fix im JS-Injector hinterlegt.",
         "targetAbi": "12.4.0.0",

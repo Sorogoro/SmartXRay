@@ -1959,7 +1959,8 @@ test('Scene cards form a horizontal scroll-snap row with wheel/keyboard scrollin
     assert.match(css, /\.sxr-card-item\{[^}]*flex:0 0 auto/);
     assert.match(css, /\.sxr-card-media\{[^}]*aspect-ratio:2\/3/, 'portraits are vertical');
     assert.match(css, /#sxr-sheet\{[^}]*left:max\(\.75rem,env\(safe-area-inset-left\)\)[^}]*transform:none/, 'the scene sheet docks to the lower left instead of centring');
-    assert.match(css, /#sxr-sheet\{[^}]*bottom:max\(4\.75rem,env\(safe-area-inset-bottom\)\)/, 'the scene sheet floats above the player controls');
+    assert.match(css, /#sxr-sheet\{[^}]*bottom:max\(8rem,env\(safe-area-inset-bottom\)\)/, 'the scene sheet floats clearly above the player controls');
+    assert.match(css, /#sxr-sheet\{[^}]*max-height:min\(40vh,calc\(100dvh - 9\.25rem\)\)/, 'the raised sheet leaves a top margin on short viewports');
     assert.match(css, /#sxr-sheet\{[^}]*width:min\(30rem,calc\(100vw - 1\.5rem\)\)/, 'the scene sheet is narrower than the 0.5.1.0 layout');
     assert.match(css, /#sxr-sheet\{[^}]*font-size:\.82rem/, 'the scene sheet uses compact base typography');
     assert.match(css, /#sxr-sheet\{[^}]*background:linear-gradient\(140deg,rgba\(10,16,24,\.60\),rgba\(4,7,11,\.38\)\)/, 'the sheet uses a translucent glass background instead of an opaque gradient');

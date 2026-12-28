@@ -49,8 +49,8 @@
     #sxr-sheet{--sxr-accent:var(--jf-palette-secondary-main,var(--theme-accent-color,#74e4ff));
       --sxr-primary:var(--jf-palette-primary-main,var(--theme-primary-color,#00a4dc));
       --sxr-ink:#fff;--sxr-muted:#e2e9f1;
-      position:fixed;z-index:1050;left:max(.75rem,env(safe-area-inset-left));right:auto;bottom:max(4.75rem,env(safe-area-inset-bottom));transform:none;
-      width:min(30rem,calc(100vw - 1.5rem));max-height:40vh;max-height:min(40vh,calc(100dvh - 5.75rem));display:flex;flex-direction:column;
+      position:fixed;z-index:1050;left:max(.75rem,env(safe-area-inset-left));right:auto;bottom:max(8rem,env(safe-area-inset-bottom));transform:none;
+      width:min(30rem,calc(100vw - 1.5rem));max-height:40vh;max-height:min(40vh,calc(100dvh - 9.25rem));display:flex;flex-direction:column;
       color:var(--sxr-ink);font-size:.82rem;line-height:1.32;border:1px solid #ffffff29;border-radius:.9rem;
       background:linear-gradient(140deg,rgba(10,16,24,.60),rgba(4,7,11,.38));
       box-shadow:0 .5rem 2rem #0005;backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);overflow:hidden;pointer-events:auto}
