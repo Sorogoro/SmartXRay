@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Analysis/Alignment.cs" Link="Alignment.cs" />
+    <Compile Include="../../src/Analysis/FrameProbe.cs" Link="FrameProbe.cs" />
+  </ItemGroup>
+</Project>

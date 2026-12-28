@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="de">
+<body>
+<div id="sxr-admin" data-role="page" class="page type-interior pluginConfigurationPage">
+<style>
+#sxr-admin{--sxr-line:rgba(127,147,168,.28);--sxr-surface:rgba(127,147,168,.08);--sxr-blue:#008bbd}
+#sxr-admin [hidden]{display:none!important}
+#sxr-admin .sxr-wrap{max-width:60rem;line-height:1.45;padding-bottom:5rem}
+#sxr-admin h1,#sxr-admin h2,#sxr-admin p,#sxr-admin dl,#sxr-admin dd{margin:0}
+#sxr-admin h1{font-size:1.8rem;letter-spacing:-.03em}
+#sxr-admin h2,#sxr-admin summary{font-size:1.17rem;font-weight:600}
+#sxr-admin summary{cursor:pointer;padding:1.1rem 0}
+#sxr-admin details{border-top:1px solid var(--sxr-line);margin-top:.6rem}
+#sxr-admin form{max-width:none;margin:0}
+#sxr-admin fieldset{margin:0;padding:0;border:none;min-width:0}
+#sxr-admin .sxr-top,#sxr-admin .sxr-inline{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+#sxr-admin .sxr-top{justify-content:space-between;margin:.65rem 0 1.2rem}
+#sxr-admin .sxr-top h1::before{content:"";display:inline-block;width:.24rem;height:1.24rem;border-radius:1rem;margin-right:.65rem;background:linear-gradient(#aa5ddb,#00a4dc)}
+#sxr-admin .sxr-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:.7rem}
+#sxr-admin .sxr-totals>div,#sxr-admin .sxr-box{border:1px solid var(--sxr-line);background:var(--sxr-surface);border-radius:.85rem;padding:1rem}
+#sxr-admin dt,#sxr-admin small,#sxr-admin .sxr-hint{font-size:.87rem;opacity:.8}
+#sxr-admin dd{font-weight:550;font-size:1.9rem;font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+#sxr-admin .sxr-summary{display:flex;flex-wrap:wrap;gap:.65rem 1.5rem;margin:.9rem 0 1.25rem}
+#sxr-admin .sxr-summary dd{font-size:1.03rem}
+#sxr-admin progress{width:100%;height:.55rem;accent-color:#00a4dc;display:block;margin:.75rem 0 .45rem}
+#sxr-admin .sxr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:1rem;margin:.8rem 0 1rem}
+#sxr-admin .sxr-box{margin:.5rem 0 1rem}
+#sxr-admin label{display:block;cursor:pointer;overflow-wrap:anywhere}
+#sxr-admin label small{display:block;margin-left:1.95rem}
+#sxr-admin .sxr-option{padding:.5rem 0}
+#sxr-admin button,#sxr-admin input,#sxr-admin select{box-sizing:border-box;font:inherit;color:inherit;min-width:0;max-width:100%}
+#sxr-admin button{cursor:pointer;border:1px solid var(--sxr-line);border-radius:.55rem;background:var(--sxr-surface);padding:.6rem .95rem;font-weight:550;transition:background .15s}
+#sxr-admin button:hover{background:#00a4dc2b}
+#sxr-admin button.sxr-primary{background:#007ba8;border-color:transparent;color:#fff}
+#sxr-admin button.sxr-primary:hover{background:#006b91}
+#sxr-admin button:disabled,#sxr-admin input:disabled{opacity:.55;cursor:default}
+#sxr-admin input:not([type=checkbox]),#sxr-admin select{width:100%;padding:.55rem .65rem;margin-top:.3rem;background:var(--sxr-surface);border:1px solid var(--sxr-line);border-radius:.45rem}
+#sxr-admin option{color:#152330;background:white}
+#sxr-admin input[type=checkbox]{vertical-align:middle;width:1.16rem;height:1.16rem;margin:0 .8rem 0 0;accent-color:var(--sxr-blue)}
+#sxr-admin :focus-visible{outline:2px solid #00a4dc;outline-offset:3px}
+#sxr-admin [role=status]{font-size:.93rem;overflow-wrap:anywhere}
+#sxr-admin [role=status]:not(:empty){padding:.55rem 0}
+#sxr-admin [data-error=true]{border-left:.21rem solid #f59d49;padding-left:.8rem!important}
+#sxr-admin .sxr-grow{flex:1 1 17rem}
+#sxr-admin #sxr-search,#sxr-admin #sxr-face-position{align-items:flex-end;margin-bottom:.6rem}
+#sxr-admin #sxr-face-position{margin-top:.8rem}
+#sxr-admin #sxr-face-position label{flex:0 1 16rem}
+#sxr-admin .sxr-face-settings{margin:.65rem 0;border-inline-start:.2rem solid var(--sxr-blue);padding:0 0 .1rem 1rem}
+#sxr-admin .sxr-face-settings fieldset{margin-left:1.95rem}
+#sxr-admin #sxr-selection{margin:.7rem 0;overflow-wrap:anywhere}
+#sxr-admin .sxr-actions{margin-top:.9rem}
+</style>
+<div data-role="content">
+<main class="content-primary sxr-wrap">
+    <div class="sxr-top">
+        <h1>Smart X-Ray</h1>
+        <button type="button" id="sxr-refresh">Statistik aktualisieren</button>
+    </div>
+    <p role="status" id="sxr-status">Status wird geladen …</p>
+    <section aria-label="Cache und Ressourcen" id="sxr-overview" hidden>
+        <dl class="sxr-totals">
+            <div><dt>Cache-Treffer</dt><dd id="sxr-hits"></dd><small id="sxr-rate"></small></div>
+            <div><dt>Mit Szenendaten</dt><dd id="sxr-withScenes"></dd><small id="sxr-count"></small></div>
+            <div><dt>Ohne Szenendaten</dt><dd id="sxr-missing"></dd><small>Erfasste Titel</small></div>
+            <div><dt>Aufträge</dt><dd id="sxr-pending"></dd><small id="sxr-streams"></small></div>
+        </dl>
+        <progress id="sxr-coverage" max="1" value="0" aria-label="Anteil erfasster Titel mit Szenendaten"></progress>
+        <p class="sxr-hint">Die Statistik erfasst nur bekannte Titel. Sie löst keinen Bibliotheksscan aus.</p>
+        <dl class="sxr-summary">
+            <div><dt>SQLite</dt><dd id="sxr-bytes"></dd></div>
+            <div><dt>Jellyfin-RAM</dt><dd id="sxr-workingSetMb"></dd></div>
+            <div><dt>Jellyfin-CPU-Zeit</dt><dd id="sxr-cpuSeconds"></dd></div>
+            <div><dt>Szenenserver</dt><dd id="sxr-remote-state"></dd></div>
+            <div><dt>Gesichtserkennung</dt><dd id="sxr-face-state"></dd></div>
+            <div><dt>Geprüfte Zeitfenster</dt><dd id="sxr-face-windows"></dd></div>
+            <div><dt>Erkannte Auftritte</dt><dd id="sxr-face-matches"></dd></div>
+        </dl>
+    </section>
+    <details open>
+        <summary>Bibliotheken und Datenquellen</summary>
+        <form id="sxr-settings">
+            <fieldset id="sxr-fields" disabled>
+                <label class="sxr-option"><input name="enabled" type="checkbox">Smart X-Ray aktivieren</label>
+                <div class="sxr-box">
+                    <label class="sxr-option"><input id="sxr-all" type="checkbox">Alle Bibliotheken einschließlich neuer Bibliotheken</label>
+                    <div class="sxr-grid" id="sxr-libraries"></div>
+                    <p class="sxr-hint">Jellyfins Zugriffsrechte gelten für jede Bibliothek.</p>
+                </div>
+                <label class="sxr-option"><input name="sidecars" type="checkbox">Lokale JSON-Dateien laden
+                    <small>Vorhandene Szenendaten neben der Mediendatei verwenden.</small></label>
+                <label class="sxr-option"><input name="remote" type="checkbox">Externe Szenendaten abrufen
+                    <small>Gibt die Anbieter-ID des Titels an den konfigurierten Dienst weiter. Adresse und Token werden am Server hinterlegt. Erfordert den lokalen Bildabgleich.</small></label>
+                <label class="sxr-option"><input name="localAnalysis" type="checkbox">Fehlende Zuordnungen lokal prüfen
+                    <small>Bildsignaturen abgleichen, wenn geeignetes Referenzmaterial vorliegt.</small></label>
+                <p id="sxr-remote-warning" role="status" data-error="true" hidden>Ohne lokale Prüfung bleiben externe Abrufe aus.</p>
+                <div class="sxr-face-settings">
+                    <label class="sxr-option"><input name="faceRecognition" type="checkbox">Lokale Gesichtserkennung aktivieren
+                        <small>Bei fehlender Zeitachse darf der Server während der Wiedergabe oder auf Admin-Anfrage Trickplay-Bilder mit lokalen Jellyfin-Porträts der Besetzung vergleichen. Gesichtsmerkmale bleiben im Arbeitsspeicher. Smart X-Ray speichert die erkannten Auftritte lokal.</small>
+                    </label>
+                    <fieldset id="sxr-face-options" hidden disabled>
+                        <p id="sxr-face-warning" role="status" data-error="true" hidden>Die Gesichtserkennung ist noch nicht eingerichtet. Auf dem Server das Hilfsprogramm und beide Modelle gemäß „Gesichter.md“ installieren.</p>
+                        <label class="sxr-option"><input name="faceFfmpeg" type="checkbox">Bei fehlenden Trickplay-Bildern FFmpeg verwenden
+                            <small>Wenn Vorschauen fehlen oder unlesbar sind, bis zu vier Einzelbilder pro Minute aus der Videodatei lesen. Das kann die Serverlast erhöhen.</small></label>
+                        <div class="sxr-grid">
+                            <label>Mindestähnlichkeit (Kosinus)<input name="faceThreshold" required type="number" min="0.5" max="0.85" step="any" value="0.55" aria-describedby="sxr-similarity"></label>
+                            <label>RAM für Gesichtserkennung in MiB<input name="faceRamMb" required type="number" min="256" max="2048" value="512"></label>
+                        </div>
+                        <p class="sxr-hint" id="sxr-similarity">0,50 bis 0,85 · Höhere Werte verlangen stärkere Ähnlichkeit zum Porträt. Startwert 0,55.</p>
+                    </fieldset>
+                </div>
+                <label class="sxr-option"><input name="throttle" type="checkbox">Analyse bei aktiven Streams drosseln</label>
+                <label class="sxr-option"><input name="hardware" type="checkbox">Hardwarebeschleunigung versuchen</label>
+                <div class="sxr-grid">
+                    <label>CPU-Threads<input name="cpuThreads" required type="number" min="1" max="8"></label>
+                    <label>RAM-Budget in MiB<input name="ramMb" required type="number" min="64" max="2048"></label>
+                    <label>GPU-Index<input name="gpuIndex" required type="number" min="0" max="7"></label>
+                    <label>Aktive FFmpeg-Zeit in %<input name="dutyPercent" required type="number" min="10" max="100"></label>
+                    <label>Mindestzuverlässigkeit in %<input name="minConfidence" required type="number" min="50" max="100" step="any"></label>
+                    <label>Externe Abrufe pro Minute<input name="requestsPerMinute" required type="number" min="1" max="60"></label>
+                </div>
+                <div class="sxr-inline sxr-actions">
+                    <button class="sxr-primary" type="submit">Einstellungen speichern</button>
+                    <p role="status" id="sxr-save-result"></p>
+                </div>
+            </fieldset>
+        </form>
+    </details>
+    <details>
+        <summary>Titel prüfen, Szenen importieren und Stimmen bearbeiten</summary>
+        <form class="sxr-inline" id="sxr-search">
+            <label class="sxr-grow">Titel oder Jellyfin-ID einer Fassung<input name="query" type="search" required maxlength="200"></label>
+            <button type="submit">Suchen</button>
+        </form>
+        <label id="sxr-choices" hidden>Film oder Folge<select id="sxr-item"></select></label>
+        <p id="sxr-selection" class="sxr-hint"></p>
+        <p role="status" id="sxr-search-result"></p>
+        <div id="sxr-tools" hidden>
+            <form class="sxr-box" id="sxr-faces">
+                <h2>Lokale Gesichtserkennung</h2>
+                <p class="sxr-hint" id="sxr-face-hint"></p>
+                <fieldset id="sxr-face-fields" disabled>
+                    <div class="sxr-inline" id="sxr-face-position">
+                        <label>Position in Sekunden<input name="seconds" type="number" min="0" max="172799" step="1" value="0" required aria-describedby="sxr-face-hint"></label>
+                        <button type="submit">Minute prüfen</button>
+                    </div>
+                </fieldset>
+                <p role="status" id="sxr-face-result"></p>
+            </form>
+            <form class="sxr-box" id="sxr-import">
+                <h2>Szenen importieren</h2>
+                <p class="sxr-hint">Nur zulässig bereitgestellte Daten für die ausgewählte Fassung verwenden. Der Import kann vorhandene Szenendaten ersetzen.</p>
+                <div class="sxr-grid">
+                    <label>JSON-Datei bis 4 MiB<input type="file" name="timeline" accept=".json,application/json" required></label>
+                </div>
+                <button type="submit">Datei importieren</button>
+                <p role="status" id="sxr-import-result"></p>
+            </form>
+            <form class="sxr-box" id="sxr-voice">
+                <h2>Stimmen bearbeiten</h2>
+            <p class="sxr-hint">Pro Rolle gibt es eine Originalstimme und je Sprache eine Synchronstimme. Eine übersetzte Rollenbezeichnung belegt keine Synchronstimme.</p>
+                <fieldset id="sxr-voice-fields">
+                    <div class="sxr-grid">
+                        <label>Charakter oder Rolle<select name="key" required></select></label>
+                        <label>Art der Stimme<select name="kind">
+                            <option value="dub">Synchronstimme</option>
+                            <option value="original">Originalstimme</option>
+                        </select></label>
+                        <label>Sprachcode<input name="language" list="sxr-languages" required value="de" pattern="[a-zA-Z]{2,3}(-[a-zA-Z]{2})?" maxlength="6"></label>
+                        <datalist id="sxr-languages">
+                            <option value="de">Deutsch</option><option value="en">Englisch</option>
+                            <option value="it">Italienisch</option><option value="ja">Japanisch</option>
+                            <option value="fr">Französisch</option><option value="es">Spanisch</option>
+                        </datalist>
+                        <label>Name der Person<input name="person" required maxlength="120"></label>
+                    </div>
+                    <div class="sxr-inline">
+                        <button class="sxr-primary" type="submit">Stimme speichern</button>
+                        <button id="sxr-revert" type="button">Korrektur entfernen</button>
+                    </div>
+                </fieldset>
+                <p role="status" id="sxr-voice-result"></p>
+            </form>
+        </div>
+    </details>
+</main>
+</div>
+<script>
+(() => {
+    'use strict';
+    const page = document.querySelector('#sxr-admin:not([data-sxr-ready])');
+    if (!page) return;
+    page.dataset.sxrReady = '1';
+    const el = key => page.querySelector('#sxr-' + key);
+    const settings = el('settings');
+    const format = number => Number(number).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+    const compact = id => id.replaceAll('-', '').toLowerCase();
+    const isId = id => /^(?:[a-f\d]{32}|[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/i.test(id);
+
+    function report(id, text = '', error = false) {
+        const node = el(id);
+        node.dataset.error = String(error);
+        node.textContent = text;
+    }
+
+    function normalize(value) {
+        if (Array.isArray(value)) return value.map(normalize);
+        if (!value || typeof value !== 'object') return value;
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k[0].toLowerCase() + k.slice(1), normalize(v)]));
+    }
+
+    const read = async path => normalize(await ApiClient.getJSON(ApiClient.getUrl('SmartXRay/' + path)));
+    const write = (path, body) => ApiClient.ajax({
+        type: 'POST', url: ApiClient.getUrl('SmartXRay/' + path),
+        data: JSON.stringify(body), contentType: 'application/json'
+    });
+
+    let canRunFaces = false;
+    let faceReady = false;
+    function statistics(s, config) {
+        for (const key of ['hits', 'withScenes', 'missing', 'pending']) el(key).textContent = format(s[key]);
+        const total = s.hits + s.misses;
+        el('rate').textContent = total ? format(s.hits * 100 / total) + ' % von ' + format(total) + ' Abrufen' : 'Noch keine Abrufe';
+        el('coverage').value = s.titles ? s.withScenes / s.titles : 0;
+        el('count').textContent = 'Von ' + format(s.titles) + ' erfassten Titeln';
+        el('streams').textContent = 'Aktive Streams · ' + format(s.activeStreams);
+        el('bytes').textContent = format(s.bytes / 1048576) + ' MiB';
+        el('workingSetMb').textContent = format(s.workingSetMb) + ' MiB';
+        el('cpuSeconds').textContent = format(s.cpuSeconds) + ' s';
+        el('remote-state').textContent = config.remote ? (s.remoteReady ? 'Konfiguriert' : 'Konfiguration fehlt') : 'Aus';
+        faceReady = s.faceReady === true;
+        const enabled = config.enabled && config.faceRecognition;
+        canRunFaces = enabled && faceReady;
+        el('face-state').textContent = enabled ? (faceReady ? 'Eingerichtet' : 'Einrichtung fehlt') : 'Aus';
+        el('face-windows').textContent = format(s.faceWindows ?? 0);
+        el('face-matches').textContent = format(s.faceMatches ?? 0);
+        checkSources();
+        el('overview').hidden = false;
+    }
+
+    const flags = ['enabled', 'sidecars', 'remote', 'localAnalysis', 'hardware', 'throttle', 'faceRecognition', 'faceFfmpeg'];
+    const numbers = ['cpuThreads', 'ramMb', 'gpuIndex', 'dutyPercent', 'requestsPerMinute', 'faceThreshold', 'faceRamMb'];
+    const field = name => settings.elements.namedItem(name);
+    const faces = el('faces');
+    let faceRequest = null;
+    function checkSources() {
+        el('remote-warning').hidden = !field('remote').checked || field('localAnalysis').checked;
+        const checked = field('faceRecognition').checked;
+        el('face-options').hidden = el('face-options').disabled = !checked;
+        el('face-warning').hidden = !checked || faceReady;
+        const allowed = canRunFaces && checked && field('enabled').checked;
+        el('face-fields').hidden = !allowed;
+        el('face-fields').disabled = !allowed || faceRequest !== null;
+        el('face-hint').textContent = allowed
+            ? 'Nur das 60-Sekunden-Fenster an dieser Position prüfen. Vorhandene Zeitachsen haben Vorrang.'
+            : checked && !faceReady ? 'Zuerst die lokale Gesichtserkennung auf dem Server einrichten.'
+            : 'Zuerst Smart X-Ray und die lokale Gesichtserkennung aktivieren und speichern.';
+    }
+    settings.addEventListener('change', checkSources);
+    function populate(config, libraries) {
+        for (const key of flags) field(key).checked = config[key];
+        checkSources();
+        for (const key of numbers) field(key).value = config[key] ?? field(key).defaultValue;
+        field('minConfidence').value = Number((100 * config.minConfidence).toFixed(8));
+        const container = el('libraries');
+        container.replaceChildren();
+        const enabledIds = new Set((config.libraryIds || []).map(compact));
+        el('all').checked = container.hidden = enabledIds.size === 0;
+        for (const lib of libraries) {
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = lib.id;
+            checkbox.checked = enabledIds.has(compact(lib.id));
+            label.append(checkbox, lib.name);
+            container.append(label);
+        }
+        el('fields').disabled = false;
+    }
+
+    async function refresh(full = false) {
+        el('refresh').disabled = true;
+        try {
+            const info = await read('Admin');
+            statistics(info.stats, info.settings);
+            if (full || el('fields').disabled) populate(info.settings, info.libraries);
+            report('status');
+        } catch {
+            report('status', 'Serverstatus nicht verfügbar. Anmeldung und Adminrechte prüfen.', true);
+        } finally {
+            el('refresh').disabled = false;
+        }
+    }
+
+    el('refresh').onclick = () => refresh();
+    el('all').onchange = () => { el('libraries').hidden = el('all').checked; };
+    settings.onsubmit = async event => {
+        event.preventDefault();
+        const libraryIds = el('all').checked ? [] : Array.from(el('libraries').querySelectorAll('input:checked'), i => i.value);
+        if (!el('all').checked && !libraryIds.length) {
+            return report('save-result', 'Mindestens eine Bibliothek auswählen oder alle freigeben.', true);
+        }
+        const payload = { libraryIds, minConfidence: field('minConfidence').valueAsNumber / 100 };
+        for (const key of flags) payload[key] = field(key).checked;
+        payload.faceFfmpeg = payload.faceRecognition && payload.faceFfmpeg;
+        for (const key of numbers) {
+            const input = field(key);
+            if (!input.validity.valid && input.matches(':disabled')) input.value = input.defaultValue;
+            if (!input.reportValidity()) return;
+            payload[key] = input.valueAsNumber;
+        }
+        const submit = settings.querySelector('button');
+        submit.disabled = true;
+        try {
+            await write('Admin', payload);
+            if (!payload.faceRecognition) field('faceFfmpeg').checked = false;
+            report('save-result', 'Einstellungen gespeichert.');
+            await refresh();
+        } catch {
+            report('save-result', 'Speichern fehlgeschlagen. Eingaben und Serverkonfiguration prüfen.', true);
+        } finally {
+            submit.disabled = false;
+        }
+    };
+
+    let generation = 0;
+    let selected = null;
+    const voice = el('voice').elements;
+    function resetItem() {
+        generation++;
+        selected = null;
+        el('tools').hidden = true;
+        el('selection').textContent = '';
+        el('voice').reset();
+        el('import').reset();
+        faces.reset();
+        faceRequest = null;
+        checkSources();
+        for (const section of ['voice', 'import', 'search', 'face']) report(section + '-result');
+    }
+
+    async function readRoles(id, current) {
+        const data = await read('Items/' + id);
+        if (generation !== current || selected !== id) return;
+        voice.key.replaceChildren();
+        if (data.itemId && compact(id) !== compact(data.itemId)) {
+            report('voice-result', 'Die laufende Sitzung verwendet eine andere Fassung. Ihre ID direkt auswählen.', true);
+        } else {
+            for (const entry of data.entries) {
+                if (!entry.key) continue;
+                const description = [entry.name, entry.role, entry.key.startsWith('jf-') ? 'Jellyfin' : entry.key];
+                voice.key.add(new Option(description.filter(Boolean).join(' · '), entry.key));
+            }
+            if (!voice.key.length) report('voice-result', 'Keine Rollen vorhanden. Zuerst eine Besetzung importieren.');
+        }
+        el('voice-fields').disabled = !voice.key.length;
+    }
+
+    async function selectItem() {
+        resetItem();
+        const current = generation;
+        const id = el('item').value;
+        if (!isId(id)) return;
+        selected = id;
+        el('selection').textContent = 'Jellyfin-ID · ' + id;
+        el('voice-fields').disabled = true;
+        el('tools').hidden = false;
+        try {
+            await readRoles(id, current);
+        } catch {
+            if (current === generation) report('voice-result', 'Besetzung nicht abrufbar. Bibliotheksfreigabe prüfen.', true);
+        }
+    }
+
+    el('item').onchange = selectItem;
+    faces.elements.seconds.oninput = () => report('face-result');
+    faces.onsubmit = async event => {
+        event.preventDefault();
+        checkSources();
+        if (!selected || el('face-fields').disabled || !faces.reportValidity()) return;
+        const id = selected;
+        const current = generation;
+        const seconds = faces.elements.seconds.valueAsNumber;
+        faceRequest = current;
+        checkSources();
+        report('face-result', 'Minute wird angefragt …');
+        try {
+            const response = await ApiClient.ajax({
+                type: 'POST', url: ApiClient.getUrl('SmartXRay/Items/' + id + '/Faces', { positionMs: seconds * 1000 })
+            });
+            if (generation !== current) return;
+            report('face-result', response?.status === 204 ? 'Diese Minute wurde bereits geprüft.'
+                : 'Minute zur lokalen Prüfung vorgemerkt. Die Statistik zeigt den Fortschritt aller Aufträge.');
+            void refresh();
+        } catch (reason) {
+            if (generation !== current) return;
+            const hint = reason?.status === 409
+                ? 'Prüfung nicht möglich. Vorhandene Szenendaten, lokale Porträts und Einrichtung prüfen.'
+                : reason?.status === 400 ? 'Eine Position innerhalb der Laufzeit eingeben.'
+                : [401, 403, 404].includes(reason?.status) ? 'Zugriff auf diese Fassung oder die Administration fehlt.'
+                : 'Anfrage fehlgeschlagen. Serververbindung prüfen.';
+            report('face-result', hint, true);
+        } finally {
+            if (faceRequest === current) {
+                faceRequest = null;
+                checkSources();
+            }
+        }
+    };
+    el('search').onsubmit = async event => {
+        event.preventDefault();
+        resetItem();
+        const current = generation;
+        el('choices').hidden = true;
+        const query = el('search').elements.query.value.trim();
+        if (!query) return;
+        const user = ApiClient.getCurrentUserId();
+        try {
+            const result = isId(query) ? [await ApiClient.getItem(user, query)] : (await ApiClient.getItems(user, {
+                SearchTerm: query, IncludeItemTypes: 'Movie,Episode', Fields: 'MediaSources', Recursive: true, Limit: 30
+            })).Items;
+            if (current !== generation) return;
+            const items = result.filter(i => isId(i.Id) && ['Movie', 'Episode'].includes(i.Type));
+            if (!items.length) return report('search-result', 'Keine passenden Filme oder Folgen gefunden.');
+            const select = el('item');
+            select.replaceChildren(new Option('Titel auswählen', ''));
+            const added = new Set();
+            for (const item of items) {
+                const episode = item.Type === 'Episode' ? 'S' + (item.ParentIndexNumber ?? '?') + ' E' + (item.IndexNumber ?? '?') : '';
+                const versions = (item.MediaSources || []).filter(v => isId(v.Id));
+                if (!versions.some(v => compact(v.Id) === compact(item.Id))) versions.unshift({ Id: item.Id });
+                for (const version of versions) {
+                    if (added.has(compact(version.Id))) continue;
+                    added.add(compact(version.Id));
+                    const label = [item.SeriesName, episode, item.Name, item.ProductionYear,
+                        versions.length > 1 ? version.Name : '', version.Id.slice(0, 8)].filter(Boolean).join(' · ');
+                    select.add(new Option(label, version.Id));
+                }
+            }
+            el('choices').hidden = false;
+            if (added.size === 1) {
+                select.selectedIndex = 1;
+                await selectItem();
+            }
+        } catch {
+            if (current === generation) report('search-result', 'Suche fehlgeschlagen. ID und Zugriffsrechte prüfen.', true);
+        }
+    };
+
+    el('import').onsubmit = async event => {
+        event.preventDefault();
+        const file = el('import').elements.timeline.files[0];
+        if (!selected || !file) return;
+        if (file.size > 4194304) return report('import-result', 'Die Datei überschreitet 4 MiB.', true);
+        const id = selected;
+        const current = generation;
+        const button = el('import').querySelector('button');
+        button.disabled = true;
+        try {
+            const text = await file.text();
+            JSON.parse(text);
+            if (generation !== current) return;
+            // Keep the original JSON bytes for 64-bit ticks and media sizes.
+            const response = await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SmartXRay/Items/' + id + '/Import'),
+                data: text, contentType: 'application/json' });
+            if (generation !== current) return;
+            report('import-result', response?.status === 202 ? 'Zur lokalen Synchronisierung vorgemerkt.' : 'Import erfolgreich.');
+            report('voice-result');
+            void refresh();
+            await readRoles(id, current).catch(() => {
+                if (generation === current) report('voice-result', 'Besetzung erneut laden.', true);
+            });
+        } catch (reason) {
+            if (generation === current) report('import-result', reason?.status === 409
+                ? 'Fassung oder lokale Synchronisierung prüfen und erneut versuchen.'
+                : 'Import fehlgeschlagen. JSON, Medien-ID, Laufzeit und Fassung prüfen.', true);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    async function saveVoice(remove) {
+        if (!selected || !voice.key.value || !voice.language.reportValidity()) return;
+        const name = remove ? '' : voice.person.value.trim();
+        if (!remove && !name) return report('voice-result', 'Einen Namen eingeben.', true);
+        if (remove && !window.confirm(voice.kind.value === 'original' ? 'Korrektur der Originalstimme dieser Rolle entfernen?'
+            : 'Korrektur der Synchronstimme für diese Rolle und Sprache entfernen?')) return;
+        const current = generation;
+        const payload = { name, key: voice.key.value, language: voice.language.value.trim(), original: voice.kind.value === 'original' };
+        el('voice-fields').disabled = true;
+        try {
+            await write('Items/' + selected + '/Voice', payload);
+            if (generation !== current) return;
+            voice.person.value = '';
+            report('voice-result', remove ? 'Korrektur entfernt.' : 'Stimme gespeichert.');
+        } catch {
+            if (generation === current) report('voice-result', 'Änderung fehlgeschlagen. Rolle und Sprachcode prüfen.', true);
+        } finally {
+            if (generation === current) el('voice-fields').disabled = false;
+        }
+    }
+
+    el('voice').onsubmit = event => { event.preventDefault(); void saveVoice(false); };
+    el('revert').onclick = () => saveVoice(true);
+    page.addEventListener('viewshow', () => refresh(true));
+    page.addEventListener('viewhide', resetItem);
+})();
+</script>
+</div>
+</body>
+</html>

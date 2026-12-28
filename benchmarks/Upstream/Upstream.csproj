@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <Core>$(XRayRoot)/src/XRay.Core</Core>
+  </PropertyGroup>
+  <Target Name="CheckSource" BeforeTargets="CoreCompile" Condition="!Exists('$(Core)/Models/Timeline.cs')">
+    <Error Text="Set XRayRoot to the absolute path of the pinned jellyfin-xray checkout. See docs/Vergleich.md."/>
+  </Target>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="$(XRayRoot)/src/Jellyfin.Plugin.XRay/Analysis/ResultStore.cs" />
+    <Compile Include="$(Core)/Models/Timeline.cs;$(Core)/Models/XRayDocument.cs" />
+    <Compile Include="$(Core)/Media/TimeRange.cs;$(Core)/Media/FrameLook.cs;$(Core)/Media/SceneDetector.cs;$(Core)/Media/SamplePoint.cs" />
+    <Compile Include="$(Core)/Media/FfmpegOptions.cs;$(Core)/Media/FfmpegProcess.cs;$(Core)/Media/FrameReader.cs;$(Core)/Media/VideoInfo.cs" />
+    <Compile Include="../../src/Analysis/FrameProbe.cs;../../src/Analysis/Alignment.cs" />
+    <Compile Include="$(Core)/Imaging/RgbFrame.cs;$(Core)/VectorMath.cs;$(Core)/Faces/DetectedFace.cs" />
+    <Compile Include="$(Core)/Clustering/FaceClusterer.cs;$(Core)/Clustering/FaceCluster.cs" />
+    <Compile Include="$(Core)/Labelling/CastLabeller.cs;$(Core)/Labelling/HungarianAssignment.cs" />
+  </ItemGroup>
+</Project>

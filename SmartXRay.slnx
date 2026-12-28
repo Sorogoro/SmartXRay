@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Smart/Smart.csproj" />
+  </Folder>
+  <Folder Name="/service/">
+    <Project Path="service/CatalogService.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/SmartXRay.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/anchors/">
+    <Project Path="tools/anchors/Anchors.csproj" />
+  </Folder>
+  <Folder Name="/tools/package/">
+    <Project Path="tools/package/Package.csproj" />
+  </Folder>
+</Solution>

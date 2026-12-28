@@ -1,0 +1,27 @@
+{
+  "format": "smart-xray/1",
+  "edition": "Demo, 40 Sekunden",
+  "durationMs": 40000,
+  "source": "Fiktiver Testdatensatz",
+  "license": "CC0-1.0",
+  "people": [
+    {
+      "key": "mira",
+      "name": "Mira",
+      "role": "Navigatorin",
+      "characterImage": false,
+      "voices": [
+        { "language": "ja", "name": "Ena Hoshi", "original": true, "source": "Demo-Originalabspann" },
+        { "language": "de", "name": "Lea Winter", "original": false, "source": "Demo-Abspann DE" },
+        { "language": "en", "name": "Eve Winter", "original": false, "source": "Demo-Abspann EN" },
+        { "language": "it", "name": "Lia Neve", "original": false, "source": "Demo-Abspann IT" }
+      ]
+    },
+    { "key": "kai", "name": "Kai", "role": "Pilot" }
+  ],
+  "scenes": [
+    { "startMs": 2000, "endMs": 12000, "key": "mira", "confidence": 1.0 },
+    { "startMs": 9000, "endMs": 18000, "key": "kai", "confidence": 0.96 },
+    { "startMs": 30000, "endMs": 38000, "key": "mira", "confidence": 1.0 }
+  ]
+}
