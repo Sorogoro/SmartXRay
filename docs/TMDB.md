@@ -50,12 +50,36 @@ Nur ein formal gültiger Schlüssel wird akzeptiert. Ist eine Umgebungsvariable 
 ## Aktivierung
 
 1. Einen eigenen TMDB-Schlüssel beim Anbieter beantragen und die API-Bedingungen prüfen. Der Installer setzt **keinen** TMDB-Schlüssel; er prüft höchstens lesend, ob die Jellyfin-TMDB-Konfiguration bereits einen Eintrag enthält.
-2. Schlüssel gemäß [Schlüsselquellen und Status](#schlüsselquellen-und-status) serverseitig setzen. Für Umgebungsvariablen den Jellyfin-Dienst neu starten; bei der XML-Datei des Jellyfin-TMDB-Plugins genügt die dort übliche Konfiguration, die Datei wird bei Bedarf neu gelesen.
+2. Schlüssel gemäß [Schlüsselquellen und Status](#schlüsselquellen-und-status) serverseitig setzen. Die TMDb-Konfigurationsseite in Jellyfin 12.4.0 bietet kein Schlüsselfeld; setze den Schlüssel deshalb über die Dienstumgebung und starte Jellyfin neu (siehe Abschnitt „Schlüssel auf einem nativen Ubuntu-/systemd-Server setzen“ weiter unten). Die XML-Quelle bleibt als Alternative für manuell gepflegte Konfigurationen nutzbar.
 3. Im Dashboard unter **Plugins → Smart X-Ray → Bibliotheken und Datenquellen** die gewünschte Bibliothek freigeben und **TMDB-Besetzung und -Porträts ergänzen (nur Anzeige)** anhaken. **Einstellungen speichern.**
 4. **Statistik aktualisieren** und die Zeile **TMDB** prüfen. Der erste Aufruf eines Titels oder eine Wiedergabe löst die on-demand-Anfrage aus; der erste Abruf kann bis zum nächsten Hintergrundlauf dauern.
 5. Im Player erscheint die Ergänzung mit dem Attributionshinweis. Für eine reine TMDB-Nutzung ist keine Gesichtserkennung und kein lokales FFmpeg-Programm nötig.
 
 Das Speichern der Einstellungen setzt eine bestehende 401/403-Sperre zurück und invalidiert aufbereitete Ansichten. Das Abschalten der Funktion stoppt neue Abrufe und blendet gespeicherte TMDB-Zusatzeinträge aus; der Cache bleibt bis zur Bereinigung oder manuellen Löschung bestehen.
+
+### Schlüssel auf einem nativen Ubuntu-/systemd-Server setzen
+
+In Jellyfin 12.4.0 mit dem TMDb-Plugin 12.4.0.0 enthält die TMDb-Konfigurationsseite kein Feld für den API-Schlüssel. Der eingebaute Jellyfin-Fallback wird von Smart X-Ray absichtlich nicht verwendet. Setze den Schlüssel deshalb in der Dienstumgebung. Das folgende Beispiel legt ein nur für root lesbares EnvironmentFile an und bindet es über ein eigenes systemd-Drop-in ein; der Schlüssel erscheint dabei nicht in der Shell-History, in Prozessargumenten oder im Drop-in selbst. Der Dienstname ist `jellyfin`.
+
+1. In der SSH-Sitzung auf dem Server diese Zeile allein ausführen und den Schlüssel ohne Echo eingeben:
+
+   ```bash
+   read -rsp 'TMDB-v3-API-Key: ' K; echo
+   ```
+
+2. Danach in derselben Sitzung den folgenden Block ausführen:
+
+   ```bash
+   sudo install -d -m 700 /etc/smart-xray
+   printf 'SMARTXRAY_TMDB_KEY=%s\n' "$K" | sudo sh -c 'umask 077; cat > /etc/smart-xray/tmdb.env'
+   unset K
+   sudo install -d /etc/systemd/system/jellyfin.service.d
+   printf '%s\n' '[Service]' 'EnvironmentFile=/etc/smart-xray/tmdb.env' | sudo tee /etc/systemd/system/jellyfin.service.d/smart-xray-tmdb.conf >/dev/null
+   sudo systemctl daemon-reload
+   sudo systemctl restart jellyfin
+   ```
+
+3. Nach dem Neustart im Dashboard **Statistik aktualisieren**; **TMDB** sollte **Bereit** zeigen. Ein Schlüssel, der nicht aus genau 32 Hexzeichen besteht, wird nicht als v3-Schlüssel akzeptiert. Für ein v4-Bearer-Token heißt die Variable `SMARTXRAY_TMDB_TOKEN`.
 
 ## Wann TMDB abgefragt wird
 
