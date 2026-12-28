@@ -2,11 +2,11 @@
 
 # Smart X-Ray 0.4.1.0 Change Report
 
-**Version:** 0.4.1.0 (base 0.4.0.0) · **As of:** December 28, 2026 · **Status:** release candidate, not yet published
+**Version:** 0.4.1.0 (base 0.4.0.0) · **As of:** December 28, 2026 · **Status:** released
 
 This report describes the follow-up to 0.4.0.0: why it was needed, what changes, which legal and provenance limits apply, and what evidence exists. It is a technical and organizational classification, **not legal advice**. The legal assessment of reference images, TMDB use, and biometric processing remains the responsibility of the operator and, where applicable, qualified advisers.
 
-> **Publication status.** 0.4.1.0 is a release candidate. Package, manifest, and checksums were built locally; a `v0.4.1.0` tag, a push, and a publication have not taken place as of this writing. The concrete MD5/SHA-256 values are in `repository/manifest.json` and `repository/SHA256SUMS`, not in this documentation. The 0.4.0.0 history and the [0.4.0.0 change report](Änderungsbericht-0.4.0.0.en.md) are retained unchanged.
+> **Publication status.** 0.4.1.0 is published on `main` and marked with tag `v0.4.1.0`. Package, manifest, and checksums are available; the concrete MD5/SHA-256 values are in `repository/manifest.json` and `repository/SHA256SUMS`, not in this documentation. The 0.4.0.0 history and the [0.4.0.0 change report](Änderungsbericht-0.4.0.0.en.md) are retained unchanged.
 
 ## Summary
 
@@ -128,7 +128,7 @@ Profile metadata from `/person/{id}/images` (width, height, rating) is evaluated
 
 - **No live TMDB test.** All TMDB tests use a fake HTTP handler. A run with a real key, a real special agreement, and real titles is not part of the tests.
 - **No benchmark on real movies, no calibrated match rate.** The tests demonstrate wiring and technical function with fixtures and synthetic images. The cosine values from RealFaceProof are not a match probability.
-- **No production installation** of 0.4.1.0. The state is a release candidate; package, manifest, and checksums were built locally, and tag/push/publication are pending.
+- **No production installation** of 0.4.1.0 as part of this change. Package, manifest, and checksums are published; installation on the production Jellyfin server remains a separate operator step.
 - **No new real installer test run for 0.4.1.0.** The installer script is unchanged from 0.4.0.0. The version expectation in the real Jellyfin test was switched to 0.4.1.0; the documented installer figures (8/8 checks, 160 helper checks, 473 sandbox checks, 5× `bash -n`) come from the 0.4.0.0 run.
 - **No verification of image rights or a TMDB agreement** by the software. No legal review of the GDPR classification. No native Ubuntu/systemd run in this delivery.
 
@@ -149,7 +149,7 @@ Profile metadata from `/person/{id}/images` (width, height, rating) is evaluated
 - **Auth lock:** A lock stored by 0.4.0.0 contains only the source label. The new format binds the lock to `source:hash(source:key)`. An old row is therefore no longer recognised as a lock after the upgrade; the next fetch checks the key again. This is intentional for the key correction and should be known before upgrading.
 - **Worker:** The setup (venv, models, `SMARTXRAY_FACE_HOME`) remains unchanged. `worker.py` was not changed; the Trickplay limit and diagnostics live in the server code.
 - **Rollback:** A rollback to 0.4.0.0 or 0.3.0.0 after the migration has not been tested as a supported path. The database then contains columns/tables that older states ignore or do not know; back up first.
-- **Package/release:** 0.4.1.0 is a release candidate. Package name `SmartXRay-0.4.1.0.zip` and the manifest entry are the target of the local release build; a `v0.4.1.0` tag, push, or publication have not taken place. The installer tag is not available until publication; the script is unchanged and the previous tag `v0.4.0.0` provides the same script version.
+- **Package/release:** 0.4.1.0 is released. Package name `SmartXRay-0.4.1.0.zip`, the manifest entry, and tag `v0.4.1.0` are available. The installer script is unchanged; the previous tag `v0.4.0.0` also provides the same script version.
 
 ## Sources
 
@@ -162,4 +162,4 @@ Profile metadata from `/person/{id}/images` (width, height, rating) is evaluated
 
 ## Short version for manifest/changelog
 
-> 0.4.1.0 (release candidate): persistent TMDB fetch state with 16-candidate rotation, 24 h/1 h cooldown and top-up, 60 s total budget, auth hash for corrected keys; TMDB extras only with active display and open face gate; provenance trail with startup cleanup; Trickplay only up to 12 s; 150-day cleanup at startup and in the background; `estimated` and window finding (`windows`/`diag`); gap codes `tmdb_not_fetched`/`tmdb_fetch_pending`; profile-metadata selection; more precise TMDB legal limits (no standard permission for ML/AI, special agreement, derivatives, indirect origin, complete deletion, attribution gap). 114/114 .NET tests with fixtures, 111/3 without; 33/33 DOM; 16/16 Python; RealFaceProof 1/1. No live TMDB test, no benchmark on real movies, no production installation; schema 5 additive.
+> 0.4.1.0 (released): persistent TMDB fetch state with 16-candidate rotation, 24 h/1 h cooldown and top-up, 60 s total budget, auth hash for corrected keys; TMDB extras only with active display and open face gate; provenance trail with startup cleanup; Trickplay only up to 12 s; 150-day cleanup at startup and in the background; `estimated` and window finding (`windows`/`diag`); gap codes `tmdb_not_fetched`/`tmdb_fetch_pending`; profile-metadata selection; more precise TMDB legal limits (no standard permission for ML/AI, special agreement, derivatives, indirect origin, complete deletion, attribution gap). 114/114 .NET tests with fixtures, 111/3 without; 33/33 DOM; 16/16 Python; RealFaceProof 1/1. No live TMDB test, no benchmark on real movies, no production installation; schema 5 additive.

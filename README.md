@@ -33,7 +33,7 @@ Only Jellyfin Web 12.4 is tested. See [web player and clients](docs/Web.en.md).
 
 ## Installation
 
-Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current package: **0.4.1.0** (release candidate, not yet published; see the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md)).
+Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current package: **0.4.1.0**; see the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md).
 
 1. In the Jellyfin dashboard, open **Plugins → Repositories**, add this URL, and save:
 

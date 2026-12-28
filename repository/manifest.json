@@ -10,11 +10,11 @@
     "versions": [
       {
         "version": "0.4.1.0",
-        "changelog": "Nachbesserung Gesichtsreferenzen: persistenter TMDB-Abrufstatus mit Rotation nach leeren/fehlgeschlagenen Galerien, Top-up für Teilabrufe, 60-s-Gesamtbudget je Admin-Aufruf und 1-h/24-h-Cooldown; korrigierter Schlüssel wird nach Neustart sofort versucht. Ausgeschaltete TMDB-Anzeige erzeugt keine TMDB-Zusatzkandidaten; deaktivierte Referenzquellen werden anhand der Herkunftsspur aus alten Treffern entfernt; abgelaufene TMDB-Referenzen werden beim Start und im Hintergrund bereinigt. Trickplay-Kacheln über 12 s können die 0,5–12-s-Bestätigung nicht erfüllen und werden nicht mehr als Beleg genutzt; FFmpeg bleibt optionaler Fallback. Neue Fensterdiagnose (Befund, nutzbare Referenzbilder), API-Feld `estimated` und Gap-Codes `tmdb_not_fetched`/`tmdb_fetch_pending`; Dashboard zeigt Herkunft, Wartung und Abgleichsergebnis. Schema 5 (`face_reference_fetches`, `face_windows.ref_sources`, `face_windows.diag`). TMDB-Rechtehinweise präzisiert (§1.C, Sondervereinbarung außerhalb der Standardbedingungen, indirekte Quellen). Tests: 114 .NET (114/114 mit FFmpeg und Realmodell-Fixtures), 33 DOM, 16 Python; kein Live-TMDB, keine reale Film-Trefferquote. Release-Kandidat, nicht veröffentlicht.",
+        "changelog": "Nachbesserung Gesichtsreferenzen: persistenter TMDB-Abrufstatus mit Rotation nach leeren/fehlgeschlagenen Galerien, Top-up für Teilabrufe, 60-s-Gesamtbudget je Admin-Aufruf und 1-h/24-h-Cooldown; korrigierter Schlüssel wird nach Neustart sofort versucht. Ausgeschaltete TMDB-Anzeige erzeugt keine TMDB-Zusatzkandidaten; deaktivierte Referenzquellen werden anhand der Herkunftsspur aus alten Treffern entfernt; abgelaufene TMDB-Referenzen werden beim Start und im Hintergrund bereinigt. Trickplay-Kacheln über 12 s können die 0,5–12-s-Bestätigung nicht erfüllen und werden nicht mehr als Beleg genutzt; FFmpeg bleibt optionaler Fallback. Neue Fensterdiagnose (Befund, nutzbare Referenzbilder), API-Feld `estimated` und Gap-Codes `tmdb_not_fetched`/`tmdb_fetch_pending`; Dashboard zeigt Herkunft, Wartung und Abgleichsergebnis. Schema 5 (`face_reference_fetches`, `face_windows.ref_sources`, `face_windows.diag`). TMDB-Rechtehinweise präzisiert (§1.C, Sondervereinbarung außerhalb der Standardbedingungen, indirekte Quellen). Tests: 114 .NET (114/114 mit FFmpeg und Realmodell-Fixtures), 33 DOM, 16 Python; kein Live-TMDB, keine reale Film-Trefferquote.",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.4.1.0.zip",
-        "checksum": "44ab44b64e9a5d00d0af298e898c4a47",
-        "timestamp": "2026-12-28T14:09:00Z"
+        "checksum": "7212458283c6e975d245b848a24fcd8e",
+        "timestamp": "2026-12-28T14:28:02Z"
       },
       {
         "version": "0.4.0.0",

@@ -4,7 +4,7 @@
 
 Dieser Ordner stellt das Smart-X-Ray-Plugin als Jellyfin-Plugin-Repository bereit. Die eigentliche Quellcode-Entwicklung liegt im übrigen Repository; hier liegen die für Jellyfin 12.4 bereitgestellten Artefakte.
 
-**Aktueller Stand:** **Release-Kandidat 0.4.1.0, noch nicht veröffentlicht.** `manifest.json`, `SHA256SUMS` und `SmartXRay-0.4.1.0.zip` wurden lokal gebaut; das lokale Manifest führt **0.4.1.0 als aktuelle Version**. Ein Tag `v0.4.1.0`, ein Push und eine Veröffentlichung sind zum Redaktionsschluss nicht erfolgt; **0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie** erhalten. Der bisherige Tag `v0.4.0.0` markiert den vorherigen Stand.
+**Aktueller Stand:** **0.4.1.0 ist veröffentlicht.** `manifest.json`, `SHA256SUMS` und `SmartXRay-0.4.1.0.zip` sind verfügbar; das Manifest führt **0.4.1.0 als aktuelle Version**. Der Tag `v0.4.1.0` markiert diesen Stand; **0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie** erhalten. Der bisherige Tag `v0.4.0.0` markiert den vorherigen Stand.
 
 ## In Jellyfin hinzufügen
 
@@ -14,20 +14,20 @@ Dieser Ordner stellt das Smart-X-Ray-Plugin als Jellyfin-Plugin-Repository berei
    `https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json`
 
 3. Speichern und im Plugin-Katalog nach **Smart X-Ray** suchen.
-4. Nach dem Push und Release **Smart X-Ray 0.4.1.0** installieren und Jellyfin anschließend neu starten, falls das Dashboard dazu auffordert. Bis dahin bietet der öffentliche Katalog die bisherige Version an; das lokale Manifest führt 0.4.1.0 bereits.
+4. **Smart X-Ray 0.4.1.0** installieren und Jellyfin anschließend neu starten, falls das Dashboard dazu auffordert.
 
 Die URL zeigt auf das Manifest dieses Repositorys. Ein Git-Repository-Link oder ein Commit-Link funktioniert in Jellyfin nicht; Jellyfin erwartet die JSON-Manifestdatei.
 
-Hinweis: In Jellyfin 12.4 kann es nötig sein, den Server nach dem Hinzufügen oder Ändern der Repository-URL einmal neu zu starten, bevor der Plugin-Katalog die neue Quelle lädt. Nach der eigentlichen Plugin-Installation ist ein Neustart zum Aktivieren des Plugins erforderlich. Die Repository-Installation wurde mit einer frischen Jellyfin-12.4.0-Instanz für 0.4.0.0 geprüft (Manifest geladen, ZIP mit der MD5-Prüfsumme geprüft, entpackt und das Plugin nach dem Neustart als **Active** geladen). Für 0.4.1.0 wurden Paket, Manifest und Prüfsummen lokal gebaut; ein gesonderter finaler Katalogtest und eine Veröffentlichung sind nicht dokumentiert. Die konkreten Prüfsummen stehen in `manifest.json` und `SHA256SUMS`; diese Anleitung erfindet keine.
+Hinweis: In Jellyfin 12.4 kann es nötig sein, den Server nach dem Hinzufügen oder Ändern der Repository-URL einmal neu zu starten, bevor der Plugin-Katalog die neue Quelle lädt. Nach der eigentlichen Plugin-Installation ist ein Neustart zum Aktivieren des Plugins erforderlich. Die Repository-Installation wurde mit einer frischen Jellyfin-12.4.0-Instanz für 0.4.0.0 geprüft (Manifest geladen, ZIP mit der MD5-Prüfsumme geprüft, entpackt und das Plugin nach dem Neustart als **Active** geladen). Für 0.4.1.0 wurden Paket, Manifest und Prüfsummen gebaut und mit Tag `v0.4.1.0` veröffentlicht; ein gesonderter finaler Katalogtest ist nicht dokumentiert. Die konkreten Prüfsummen stehen in `manifest.json` und `SHA256SUMS`; diese Anleitung erfindet keine.
 
-Das lokale Manifest führt **0.4.1.0 als aktuelle Version**; nach dem Push gilt das auch öffentlich. **0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als ältere Versionen** erhalten. Jellyfin wählt anhand von Version und Ziel-ABI.
+Das Manifest führt **0.4.1.0 als aktuelle Version**. **0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als ältere Versionen** erhalten. Jellyfin wählt anhand von Version und Ziel-ABI.
 
 Die englischen Anleitungen liegen im Quell-Repository; das Plugin-ZIP enthält die deutschen Fassungen.
 
 ## Inhalt
 
-- `manifest.json` – Jellyfin-Plugin-Katalog mit Plugin-ID, Versionen, Ziel-ABI `12.4.0.0`, Download-URLs und MD5-Prüfsummen. Das lokale Manifest führt **0.4.1.0** als aktuelle Version; 0.4.0.0, 0.3.0.0 und 0.2.0.0 sind die bisherigen Versionen. Veröffentlicht ist der Kandidat damit nicht.
-- `SmartXRay-0.4.1.0.zip` – Paket des Release-Kandidaten (DLL, `meta.json`, Icon, Webplayer-Skript, Doku und Python-Worker); es wurde lokal gebaut und ist noch nicht veröffentlicht. Die DLL liegt für den Jellyfin-Installer direkt an der Archivwurzel.
+- `manifest.json` – Jellyfin-Plugin-Katalog mit Plugin-ID, Versionen, Ziel-ABI `12.4.0.0`, Download-URLs und MD5-Prüfsummen. Das Manifest führt **0.4.1.0** als aktuelle Version; 0.4.0.0, 0.3.0.0 und 0.2.0.0 sind die bisherigen Versionen. Der Tag `v0.4.1.0` markiert den Stand.
+- `SmartXRay-0.4.1.0.zip` – veröffentlichtes Paket von 0.4.1.0 (DLL, `meta.json`, Icon, Webplayer-Skript, Doku und Python-Worker). Die DLL liegt für den Jellyfin-Installer direkt an der Archivwurzel.
 - `SmartXRay-0.4.0.0.zip`, `SmartXRay-0.3.0.0.zip`, `SmartXRay-0.2.0.0.zip` – bisherige Versionen für die Historie, sofern im Manifest angeboten.
 - `SHA256SUMS` – zusätzliche SHA-256-Prüfsummen für die hier liegenden Dateien.
 
@@ -41,7 +41,7 @@ Die Bildmarke liegt im Repository-Stamm in zwei Fassungen: `icon.png` (quadratis
 
 Für native Ubuntu/Debian-Installationen mit systemd steht [`deploy/install.sh`](../deploy/install.sh) bereit. Der Installer ergänzt dieses Repository, installiert die aktuelle Version über die Jellyfin-API, richtet die optionale Gesichtserkennung ein und prüft den Dienst. Er aktiviert weder Gesichtserkennung noch Referenzquellen, setzt keinen TMDB-Schlüssel und setzt nicht `SMARTXRAY_TMDB_FACE_REFERENCES`.
 
-Der Tag `v0.4.1.0` ist für diesen Release-Kandidaten vorgesehen, aber noch nicht veröffentlicht. Das Installerskript ist gegenüber 0.4.0.0 unverändert; bis zur Veröffentlichung des Tags ist die geprüfte Fassung aus dem Kandidaten-Quellstand oder dem bisherigen Tag `v0.4.0.0` verwendbar. Nach dem Release:
+Der Tag `v0.4.1.0` ist veröffentlicht. Das Installerskript ist gegenüber 0.4.0.0 unverändert. Nutzung:
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \

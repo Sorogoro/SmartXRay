@@ -33,7 +33,7 @@ Getestet ist nur Jellyfin Web 12.4. Siehe [Webplayer und Clients](docs/Web.md).
 
 ## Installation
 
-Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles Paket: **0.4.1.0** (Release-Kandidat, noch nicht veröffentlicht; siehe [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md)).
+Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles Paket: **0.4.1.0**; siehe [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md).
 
 1. Im Jellyfin-Dashboard **Plugins → Repositories** öffnen, diese URL eintragen und speichern:
 

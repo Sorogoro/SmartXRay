@@ -20,7 +20,7 @@ Recognition is deliberately limited: only people who are in the Jellyfin cast an
 
 ## Prerequisites
 
-- Jellyfin Server 12.4.0 with Smart X-Ray 0.4.1.0 or newer (release candidate; not yet published).
+- Jellyfin Server 12.4.0 with Smart X-Ray 0.4.1.0 or newer.
 - **CPython 3.10 to 3.14** with `venv` and `pip`. The bundled, hashed packages cover glibc Linux (x86_64/AArch64, e.g. Ubuntu) and Windows x86_64; musl systems, PyPy, and free-threaded builds are not guaranteed.
 - Write access to the setup target while the script runs. Later, the Jellyfin service needs only **read access** to `venv/` and `models/`.
 - **Network.** The setup script needs network access for the two model files and the Python packages. The worker code contains no network calls; network isolation at the operating-system level is not implemented. Reference images are obtained by the server process: Jellyfin may fetch a person image via `ConvertImageToLocal`, and TMDB references are retrieved only under an express written special agreement and with the full gate open.
@@ -306,7 +306,7 @@ Playback can also trigger a window: at playback start and on progress reports of
 - **Worker.** .NET and Python tests verify multiple references per actor, maximum aggregation per actor, the margin between actors, mixed and duplicate keys, limits, protocol and memory control, and real model inference with local test images.
 - **Display and UI.** Tests verify TMDB extras as estimated matches with attribute, local/imported assignment, no wrong name without a reference or with a doubtful reference, source/rights notes, rights confirmation, upload/deletion, and the absence of paths and secrets in responses and logs.
 - **End-to-end.** With approved fixtures, at least one confirmed match, one negative case without a reference, and one contradictory case without a name are checked. The fixtures are synthetic or locally approved; they demonstrate the technical function, not the match rate on real commercial movies and series.
-- **Not tested / open.** No calibrated accuracy measurement; no live TMDB run; no verification of rights in images or of the written special TMDB agreement; no legal review of the GDPR classification; no native Ubuntu/systemd run of the scripts in this release; no production installation of release candidate 0.4.1.0. Further test numbers and limits are in the [0.4.1.0 change report](Änderungsbericht-0.4.1.0.en.md#tests-and-evidence) and the [0.4.0.0 change report](Änderungsbericht-0.4.0.0.en.md#tests-and-evidence); legal and technical limits of the TMDB integration in the [TMDB guide](TMDB.en.md).
+- **Not tested / open.** No calibrated accuracy measurement; no live TMDB run; no verification of rights in images or of the written special TMDB agreement; no legal review of the GDPR classification; no native Ubuntu/systemd run of the scripts in this release; no production installation of 0.4.1.0 as part of this change. Further test numbers and limits are in the [0.4.1.0 change report](Änderungsbericht-0.4.1.0.en.md#tests-and-evidence) and the [0.4.0.0 change report](Änderungsbericht-0.4.0.0.en.md#tests-and-evidence); legal and technical limits of the TMDB integration in the [TMDB guide](TMDB.en.md).
 - Unknown faces are deliberately not clustered, no names are read from the image, no roles are guessed from a portrait, no language is inferred from the face, and no timeline is extrapolated across uncertain gaps.
 
 ## Short manual test

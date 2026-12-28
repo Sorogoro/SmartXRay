@@ -2,7 +2,7 @@
 
 # Smart X-Ray 0.4.1.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
 
-**Status: Release-Kandidat 0.4.1.0, noch nicht veröffentlicht.** Das Installerskript ist gegenüber 0.4.0.0 unverändert; Paketname, Manifest und Tag beziehen sich auf den vorgesehenen Release-Stand. Ein Tag `v0.4.1.0` und ein Push sind nicht erfolgt.
+**Status: 0.4.1.0 ist veröffentlicht.** Das Installerskript ist gegenüber 0.4.0.0 unverändert; Paketname, Manifest und Tag `v0.4.1.0` beziehen sich auf diesen Stand.
 
 `deploy/install.sh` installiert Smart X-Ray (Zielversion 0.4.1.0) auf einem **nativen**
 Jellyfin-Server (Ubuntu/Debian, systemd) und richtet die optionale lokale
@@ -29,8 +29,7 @@ manifestbasiert:
    dem Release führt das Manifest **0.4.1.0 als aktuelle Version**;
    **0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als ältere Versionen** erhalten. Der
    Installer wählt ohne `--plugin-version` die neueste kompatible Version aus
-   dem Manifest. Solange der Kandidat nicht veröffentlicht ist, ist das die
-   bisherige Version.
+   dem Manifest. Das Manifest führt **0.4.1.0** als aktuelle Version.
 4. Installation über `POST /Packages/Installed/{name}?assemblyGuid=&version=&repositoryUrl=`
    (kein ZIP-Download durch das Skript, keine MD5-Prüfung im Skript – das
    erledigt Jellyfin). Danach werden alte Plugin-Ordner derselben GUID **nach
@@ -67,12 +66,11 @@ einem Upgrade sichern.
 
 ## Installer herunterladen und ausführen
 
-Der Tag `v0.4.1.0` ist für diesen Release-Kandidaten vorgesehen, aber noch
-nicht veröffentlicht. Der Tag pinnt das Installerskript, nicht die
-Paketversion: Manifest und ZIP werden aus `main` geladen; ohne
+Der Tag `v0.4.1.0` ist veröffentlicht. Der Tag pinnt das Installerskript, nicht
+die Paketversion: Manifest und ZIP werden aus `main` geladen; ohne
 `--plugin-version` installiert der Installer die neueste kompatible Version.
-Da das Skript unverändert ist, liefert der bisherige Tag `v0.4.0.0` bis zur
-Veröffentlichung dieselbe Skriptfassung.
+Da das Skript unverändert ist, liefert auch der bisherige Tag `v0.4.0.0`
+dieselbe Skriptfassung.
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \
@@ -304,7 +302,7 @@ node tests/installer/run-all.mjs --no-real  # ohne lokale Jellyfin-12.4-Instanz
 ```
 
 Das Installer-Skript ist für 0.4.1.0 unverändert. Die genannten Testzahlen
-stammen aus dem Lauf für 0.4.0.0; für den Release-Kandidaten 0.4.1.0 ist kein
+stammen aus dem Lauf für 0.4.0.0; für 0.4.1.0 ist kein
 erneuter Installer-Testlauf dokumentiert. Stand des Laufs **ohne echten
 Jellyfin**: **8/8 Checks**, API-Helfer-Mock mit **160**
 Prüfungen, Bash-Sandbox mit **473** Prüfungen und **5× `bash -n`**. Die Tests

@@ -3,7 +3,7 @@
 
 # Installing Smart X-Ray 0.4.1.0 on Ubuntu
 
-**Status: release candidate 0.4.1.0, not yet published.** Tag, manifest, ZIP, and checksums were built locally; this documentation describes the intended release state. A `v0.4.1.0` tag and a push have not taken place as of this writing.
+**Status: 0.4.1.0 is released.** Tag `v0.4.1.0`, manifest, ZIP, and checksums are available.
 
 **The target version is Jellyfin Server 12.4.0 with Jellyfin Web 12.4 and .NET 10.** The package is unsuitable for Jellyfin 10.11. The plugin uses the server-supplied libraries for SQLite. No SDK is required for installation. Local image analysis for scene matching requires Jellyfin's FFmpeg and is off by default. The optional local face recognition requires a separately set up Python worker with OpenCV and two model files; it is also off by default. Full setup is described in the [face recognition guide](docs/Gesichter.en.md). The optional TMDB display is off by default, requires a server-side key, and provides only cast and portraits; see the [TMDB guide](docs/TMDB.en.md). TMDB face references are a separate source from the display, also off by default; they are permitted only under an express written special agreement outside the standard API terms. The software does not verify that agreement; the server environment variable `SMARTXRAY_TMDB_FACE_REFERENCES=1` is only self-attestation.
 
@@ -17,7 +17,7 @@ For a native Jellyfin server with systemd, [`deploy/install.sh`](deploy/install.
 
 Prerequisites, options such as `--dry-run`, rollback, and test limits are documented in the [installer guide](deploy/README.en.md). The installer reads the admin username visibly and the password hidden (without echo) via `/dev/tty`; there are no password, token, or key arguments.
 
-The tag `v0.4.1.0` is intended for this release candidate but has not yet been published. The following URL becomes available only after the release; until then, use the script from the reviewed candidate source. The installer script itself is unchanged from 0.4.0.0.
+The tag `v0.4.1.0` is released; the following URL is available. The installer script itself is unchanged from 0.4.0.0.
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \
@@ -31,7 +31,7 @@ The tag pins the installer script; the plugin version comes from the manifest. U
 
 ## Manual installation from the repository package
 
-For release candidate 0.4.1.0, the package `SmartXRay-0.4.1.0.zip`, `manifest.json`, and `SHA256SUMS` were built locally; they are not yet published. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide does not repeat them. The local manifest already lists 0.4.1.0 as the current version; the public manifest follows only with the push, while 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history. The files are at the archive root; the ZIP contains no parent plugin folder. Download the ZIP and `SHA256SUMS` from the repository directory and verify the SHA-256 checksum. Jellyfin uses the MD5 checksum in the manifest when installing through the plugin catalog.
+For 0.4.1.0, the package `SmartXRay-0.4.1.0.zip`, `manifest.json`, and `SHA256SUMS` were built and published with tag `v0.4.1.0`. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide does not repeat them. The manifest lists 0.4.1.0 as the current version, while 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history. The files are at the archive root; the ZIP contains no parent plugin folder. Download the ZIP and `SHA256SUMS` from the repository directory and verify the SHA-256 checksum. Jellyfin uses the MD5 checksum in the manifest when installing through the plugin catalog.
 
 1. Check the server version through the dashboard or `dpkg-query -W jellyfin-server`. Download the ZIP and verify the SHA-256 checksum.
 2. **Back up before upgrading:** stop Jellyfin and back up the data folder (in particular `<DataPath>/smart-xray/`) as well as the plugin configuration. The database migration is additive, but a rollback to 0.4.0.0 or 0.3.0.0 after the migration has not been tested as a supported path.
@@ -179,4 +179,4 @@ TMDB keys, admin passwords, and session tokens must not appear in arguments, log
 - **Installer backups.** The installer backs up old plugin folders before moving them; its backup directory, rollback steps, and options are in the [installer guide](deploy/README.en.md).
 - **Upgrade/rollback.** The migration to `user_version=5` is additive (`face_reference_fetches`, `face_windows.ref_sources`, `face_windows.diag`); back up before upgrading. A rollback to 0.4.0.0 or 0.3.0.0 after the migration has not been tested as a supported path. The file and database states belong in a controlled backup; older backups may still contain deleted references or TMDB content.
 
-The server and web tests took place on Windows with Jellyfin 12.4, test media, synthetic face images, and the local worker. The TMDB tests use a fake HTTP handler; a live run against TMDB with a real key, a real written special agreement, and real titles is not part of the automated tests. The Ubuntu commands are written for the native package structure. A native Ubuntu/systemd run of the installer, a hardware-acceleration run, and face recognition with real movies and commercial content were not checked for accuracy. The software does not check rights to reference images or any TMDB agreement. The 0.4.1.0 state is a release candidate; a production installation has not been tested. Further test figures and limits are in the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md#tests-and-evidence) and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md#tests-and-evidence).
+The server and web tests took place on Windows with Jellyfin 12.4, test media, synthetic face images, and the local worker. The TMDB tests use a fake HTTP handler; a live run against TMDB with a real key, a real written special agreement, and real titles is not part of the automated tests. The Ubuntu commands are written for the native package structure. A native Ubuntu/systemd run of the installer, a hardware-acceleration run, and face recognition with real movies and commercial content were not checked for accuracy. The software does not check rights to reference images or any TMDB agreement. A production installation of 0.4.1.0 was not tested as part of this change. Further test figures and limits are in the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md#tests-and-evidence) and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md#tests-and-evidence).

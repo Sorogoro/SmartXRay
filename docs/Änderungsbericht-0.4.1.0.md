@@ -2,11 +2,11 @@
 
 # Änderungsbericht Smart X-Ray 0.4.1.0
 
-**Version:** 0.4.1.0 (Basis 0.4.0.0) · **Stand:** 28.12.2026 · **Status:** Release-Kandidat, noch nicht veröffentlicht
+**Version:** 0.4.1.0 (Basis 0.4.0.0) · **Stand:** 28.12.2026 · **Status:** veröffentlicht
 
 Dieser Bericht beschreibt die Nachbesserung gegenüber 0.4.0.0: warum sie nötig war, was sich ändert, welche Rechts- und Herkunftsgrenzen gelten und welche Nachweise vorliegen. Er ist eine technische und organisatorische Einordnung, **keine Rechtsberatung**. Die rechtliche Bewertung von Referenzbildern, TMDB-Nutzung und biometrischer Verarbeitung bleibt Aufgabe des Betreibers und gegebenenfalls qualifizierter Beratung.
 
-> **Veröffentlichungsstand.** 0.4.1.0 ist ein Release-Kandidat. Paket, Manifest und Prüfsummen wurden lokal gebaut; ein Tag `v0.4.1.0`, ein Push und eine Veröffentlichung sind zum Redaktionsschluss nicht erfolgt. Die konkreten MD5-/SHA-256-Werte stehen in `repository/manifest.json` und `repository/SHA256SUMS`, nicht in dieser Doku. Die 0.4.0.0-Historie und der [Änderungsbericht 0.4.0.0](Änderungsbericht-0.4.0.0.md) bleiben unverändert erhalten.
+> **Veröffentlichungsstand.** 0.4.1.0 ist auf `main` veröffentlicht und mit dem Tag `v0.4.1.0` markiert. Paket, Manifest und Prüfsummen sind verfügbar; die konkreten MD5-/SHA-256-Werte stehen in `repository/manifest.json` und `repository/SHA256SUMS`, nicht in dieser Doku. Die 0.4.0.0-Historie und der [Änderungsbericht 0.4.0.0](Änderungsbericht-0.4.0.0.md) bleiben unverändert erhalten.
 
 ## Kurzfassung
 
@@ -128,7 +128,7 @@ Die Profilmetadaten aus `/person/{id}/images` (Breite, Höhe, Bewertung) werden 
 
 - **Kein Live-TMDB-Test.** Alle TMDB-Tests verwenden einen Fake-HTTP-Handler. Ein Lauf mit echtem Schlüssel, realer Sondervereinbarung und realen Titeln ist nicht Teil der Tests.
 - **Kein Benchmark an realen Filmen, keine kalibrierte Trefferquote.** Die Tests belegen Verdrahtung und technische Funktion mit Fixtures und synthetischen Bildern. Die Kosinuswerte aus RealFaceProof sind keine Trefferwahrscheinlichkeit.
-- **Keine produktive Installation** von 0.4.1.0. Der Stand ist ein Release-Kandidat; Paket, Manifest und Prüfsummen wurden lokal gebaut, Tag/Push/Veröffentlichung stehen aus.
+- **Keine produktive Installation** von 0.4.1.0 im Rahmen dieser Änderung. Paket, Manifest und Prüfsummen sind veröffentlicht; die Installation auf dem produktiven Jellyfin-Server bleibt ein separater Betreiber-Schritt.
 - **Kein erneuter realer Installer-Testlauf für 0.4.1.0.** Das Installerskript ist gegenüber 0.4.0.0 unverändert. Die Versionserwartung im realen Jellyfin-Test wurde auf 0.4.1.0 umgestellt; die dokumentierten Installer-Zahlen (8/8 Checks, 160 Helfer-Prüfungen, 473 Sandbox-Prüfungen, 5× `bash -n`) stammen aus dem 0.4.0.0-Lauf.
 - **Keine Prüfung der Rechte an Bildern oder einer TMDB-Vereinbarung** durch die Software. Keine rechtliche Prüfung der DSGVO-Einordnung. Kein nativer Ubuntu-/systemd-Lauf in dieser Lieferung.
 
@@ -149,7 +149,7 @@ Die Profilmetadaten aus `/person/{id}/images` (Breite, Höhe, Bewertung) werden 
 - **Auth-Sperre:** Eine aus 0.4.0.0 gespeicherte Sperre enthält nur die Quellbezeichnung. Das neue Format bindet die Sperre an `Quelle:Hash(Quelle:Schlüssel)`. Eine alte Zeile wird daher nach dem Upgrade nicht mehr als Sperre erkannt; der nächste Abruf prüft den Schlüssel erneut. Das ist im Sinne der Schlüsselkorrektur gewollt, sollte aber beim Upgrade bekannt sein.
 - **Worker:** Die Einrichtung (venv, Modelle, `SMARTXRAY_FACE_HOME`) bleibt unverändert. `worker.py` wurde nicht geändert; die Trickplay-Grenze und die Diagnose liegen im Servercode.
 - **Rückbau:** Ein Rückbau auf 0.4.0.0 oder 0.3.0.0 nach der Migration ist nicht als unterstützter Weg geprüft. Die Datenbank enthält dann Spalten/Tabellen, die ältere Stände ignorieren oder nicht kennen; vorher sichern.
-- **Paket/Release:** 0.4.1.0 ist Release-Kandidat. Paketname `SmartXRay-0.4.1.0.zip` und Manifest-Eintrag sind Ziel des lokalen Release-Baus; ein Tag `v0.4.1.0`, Push oder eine Veröffentlichung sind nicht erfolgt. Der Installer-Tag ist bis zur Veröffentlichung nicht verfügbar; das Skript ist unverändert und der bisherige Tag `v0.4.0.0` liefert dieselbe Skriptfassung.
+- **Paket/Release:** 0.4.1.0 ist veröffentlicht. Paketname `SmartXRay-0.4.1.0.zip`, Manifest-Eintrag und Tag `v0.4.1.0` sind verfügbar. Das Installerskript ist unverändert; auch der bisherige Tag `v0.4.0.0` liefert dieselbe Skriptfassung.
 
 ## Quellen
 
@@ -162,4 +162,4 @@ Die Profilmetadaten aus `/person/{id}/images` (Breite, Höhe, Bewertung) werden 
 
 ## Kurzfassung für Manifest/Changelog
 
-> 0.4.1.0 (Release-Kandidat): persistenter TMDB-Abrufstatus mit 16er-Rotation, 24-h/1-h-Cooldown und Top-up, 60-s-Gesamtbudget, Auth-Hash für korrigierte Schlüssel; TMDB-Extras nur bei aktiver Anzeige und offenem Face-Gate; Herkunftsspur mit Start-Bereinigung; Trickplay nur bis 12 s; 150-Tage-Bereinigung beim Start und im Hintergrund; `estimated` und Fensterbefund (`windows`/`diag`); Gap-Codes `tmdb_not_fetched`/`tmdb_fetch_pending`; Profilmetadaten-Auswahl; präzisierte TMDB-Rechtsgrenzen (keine Standardfreigabe für ML/KI, Sondervereinbarung, Ableitungen, indirekte Herkunft, vollständige Löschung, Attributionslücke). 114/114 .NET-Tests mit Fixtures, 111/3 ohne; 33/33 DOM; 16/16 Python; RealFaceProof 1/1. Kein Live-TMDB-Test, kein Benchmark an realen Filmen, keine produktive Installation; Schema 5 additiv.
+> 0.4.1.0 (veröffentlicht): persistenter TMDB-Abrufstatus mit 16er-Rotation, 24-h/1-h-Cooldown und Top-up, 60-s-Gesamtbudget, Auth-Hash für korrigierte Schlüssel; TMDB-Extras nur bei aktiver Anzeige und offenem Face-Gate; Herkunftsspur mit Start-Bereinigung; Trickplay nur bis 12 s; 150-Tage-Bereinigung beim Start und im Hintergrund; `estimated` und Fensterbefund (`windows`/`diag`); Gap-Codes `tmdb_not_fetched`/`tmdb_fetch_pending`; Profilmetadaten-Auswahl; präzisierte TMDB-Rechtsgrenzen (keine Standardfreigabe für ML/KI, Sondervereinbarung, Ableitungen, indirekte Herkunft, vollständige Löschung, Attributionslücke). 114/114 .NET-Tests mit Fixtures, 111/3 ohne; 33/33 DOM; 16/16 Python; RealFaceProof 1/1. Kein Live-TMDB-Test, kein Benchmark an realen Filmen, keine produktive Installation; Schema 5 additiv.
