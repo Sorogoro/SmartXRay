@@ -36,6 +36,6 @@ Guides: [installation](INSTALL.md), [face recognition](docs/Gesichter.md), [TMDB
 
 ## License and credits
 
-Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Independent implementation inspired by [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea)'s reference-portrait approach. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
+Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
 
 > This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
