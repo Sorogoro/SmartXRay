@@ -2,7 +2,7 @@
 
 # In-Szene-Tab, Charaktere und Stimmen
 
-Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.1.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Version 0.5.1.0 ist über das Plugin-Repository verfügbar (Tag `v0.5.1.0`); 0.5.0.0 und ältere Versionen bleiben als Historie verfügbar. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
+Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.2.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Version 0.5.2.0 ist über das Plugin-Repository verfügbar (Tag `v0.5.2.0`); 0.5.1.0, 0.5.0.0 und ältere Versionen bleiben als Historie verfügbar. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
 
 ## 1. Player-Integration und Clientstatus
 
@@ -15,7 +15,7 @@ Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.1.0** mit 
 - Das bisherige X-Ray-Hover- und Pin-Verhalten bleibt als alternative Darstellung erhalten.
 - Die Karten aktualisieren sich während der Wiedergabe anhand der Position, reagieren auf Sprünge und Audiospurwechsel und laden nur, solange der Player-Bereich sichtbar ist. Es gelten die bisherigen 6-Sekunden- und Race-Schutzregeln.
 - Maus, Touch und Tastatur werden unterstützt: Scrollen/Wischen, Fokus auf Karten, Enter/Leertaste für Details, Pfeiltasten/Pos/Ende in der Tab-Leiste und Escape zum Schließen mit Fokusrückgabe. Es gibt sichtbare Fokusringe, mindestens 44 px große Touch-Ziele und eine Reduzierung von Animationen bei `prefers-reduced-motion`.
-- Seit 0.5.1.0 ist das Sheet kompakter (maximal 48 rem breit, 62 vh hoch, Karten 6,75–8,5 rem); das Hover-Panel nutzt 19 rem Breite und kleinere Porträts. Auf schmalen oder niedrigen Anzeigen wird das Sheet als unteres Blatt dargestellt. Die Karten bleiben horizontal; der Inhalt wird nicht in eine Desktop-Tabelle umgebaut.
+- Seit 0.5.2.0 liegt das Szenen-Sheet links unten über der Steuerleiste; es ist maximal 30 rem breit und 40 vh hoch, die Karten sind 4,9–5,9 rem breit. Sheet, Karten und Hover-Panel nutzen eine durchscheinende Glasoptik mit Blur (das Hover-Panel bleibt 19 rem breit). Auf schmalen Anzeigen wird das Sheet als unteres Blatt über die volle Breite dargestellt. Die Karten bleiben horizontal; der Inhalt wird nicht in eine Desktop-Tabelle umgebaut.
 
 Der Player erkennt zusätzlich einen vorhandenen Host-Tablist-Adapter: Wenn ein Player tatsächlich eine `role="tablist"` mit passenden Player-Bereichen bereitstellt, kann ein Tab dort eingehängt werden. Jellyfin Web 12.4 besitzt eine solche Leiste nicht. Dort öffnet die zusätzliche Schaltfläche in der OSD-Leiste das Player-Sheet mit eigener Tab-Leiste. Damit wird kein vorhandener Bereich „Info“, „Chapters“ oder „Queue“ ersetzt oder nachgebaut.
 

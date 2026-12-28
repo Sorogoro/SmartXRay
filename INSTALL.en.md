@@ -1,9 +1,9 @@
 **English** · [Deutsch](INSTALL.md) · [Back to README](README.md)
 > The Smart X-Ray interface is currently in German. UI labels are quoted in German with English glosses in parentheses.
 
-# Installing Smart X-Ray 0.5.1.0 on Ubuntu
+# Installing Smart X-Ray 0.5.2.0 on Ubuntu
 
-**Status: 0.5.1.0 is released.** Tag `v0.5.1.0`, manifest, ZIP, and checksums are available.
+**Status: 0.5.2.0 is released.** Tag `v0.5.2.0`, manifest, ZIP, and checksums are available.
 
 **The target version is Jellyfin Server 12.4.0 with Jellyfin Web 12.4 and .NET 10.** The package is unsuitable for Jellyfin 10.11. The plugin uses the server-supplied libraries for SQLite. No SDK is required for installation. Local image analysis for scene matching requires Jellyfin's FFmpeg and is off by default. The optional local face recognition requires a separately set up Python worker with OpenCV and two model files; it is also off by default. Full setup is described in the [face recognition guide](docs/Gesichter.en.md). The optional TMDB display is off by default, requires a server-side key, and provides only cast and portraits; see the [TMDB guide](docs/TMDB.en.md). TMDB face references are a separate source from the display, also off by default; they are permitted only under an express written special agreement outside the standard API terms. The software does not verify that agreement; the server environment variable `SMARTXRAY_TMDB_FACE_REFERENCES=1` is only self-attestation.
 
@@ -13,40 +13,40 @@ The steps apply to the [native package installation](https://jellyfin.org/docs/g
 
 ## One-command installer (native Ubuntu/Debian, systemd)
 
-For a native Jellyfin server with systemd, [`deploy/install.sh`](deploy/install.sh) can handle the installation. The installer adds the plugin repository, installs or updates Smart X-Ray through the Jellyfin API, backs up old plugin folders, sets up the face worker under `/opt/smart-xray/face`, sets `SMARTXRAY_FACE_HOME` through a systemd drop-in, restarts Jellyfin, and checks the status, version, `faceReady`, and a worker smoke test. It does **not** enable face recognition, does not change any plugin settings, sets **no TMDB key**, and does **not** set `SMARTXRAY_TMDB_FACE_REFERENCES`. It does not enable any reference source. Docker/containers are rejected. The installer is unchanged for 0.5.1.0: it works on a manifest basis and contains no version-specific steps.
+For a native Jellyfin server with systemd, [`deploy/install.sh`](deploy/install.sh) can handle the installation. The installer adds the plugin repository, installs or updates Smart X-Ray through the Jellyfin API, backs up old plugin folders, sets up the face worker under `/opt/smart-xray/face`, sets `SMARTXRAY_FACE_HOME` through a systemd drop-in, restarts Jellyfin, and checks the status, version, `faceReady`, and a worker smoke test. It does **not** enable face recognition, does not change any plugin settings, sets **no TMDB key**, and does **not** set `SMARTXRAY_TMDB_FACE_REFERENCES`. It does not enable any reference source. Docker/containers are rejected. The installer is unchanged for 0.5.2.0: it works on a manifest basis and contains no version-specific steps.
 
 Prerequisites, options such as `--dry-run`, rollback, and test limits are documented in the [installer guide](deploy/README.en.md). The installer reads the admin username visibly and the password hidden (without echo) via `/dev/tty`; there are no password, token, or key arguments.
 
-The tag `v0.5.1.0` is released; the following URL is available. The installer script itself is unchanged from 0.4.0.0.
+The tag `v0.5.2.0` is released; the following URL is available. The installer script itself is unchanged from 0.4.0.0.
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \
-  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.5.1.0/deploy/install.sh
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.5.2.0/deploy/install.sh
 less /tmp/smartxray-install.sh
 sudo bash /tmp/smartxray-install.sh --dry-run
 sudo bash /tmp/smartxray-install.sh
 ```
 
-The tag pins the installer script; the plugin version comes from the manifest. Use `--plugin-version 0.5.1.0` to pin the version. Further steps and options are in the [installer guide](deploy/README.en.md#downloading-and-running-the-installer). Do not pipe the script directly into a shell.
+The tag pins the installer script; the plugin version comes from the manifest. Use `--plugin-version 0.5.2.0` to pin the version. Further steps and options are in the [installer guide](deploy/README.en.md#downloading-and-running-the-installer). Do not pipe the script directly into a shell.
 
 ## Manual installation from the repository package
 
-For 0.5.1.0, the package `SmartXRay-0.5.1.0.zip`, `manifest.json`, and `SHA256SUMS` were built and published with tag `v0.5.1.0`. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide does not repeat them. The manifest lists 0.5.1.0 as the current version, while 0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history. The files are at the archive root; the ZIP contains no parent plugin folder. Download the ZIP and `SHA256SUMS` from the repository directory and verify the SHA-256 checksum. Jellyfin uses the MD5 checksum in the manifest when installing through the plugin catalog.
+For 0.5.2.0, the package `SmartXRay-0.5.2.0.zip`, `manifest.json`, and `SHA256SUMS` were built and published with tag `v0.5.2.0`. The concrete checksums are in `manifest.json` and `SHA256SUMS`; this guide does not repeat them. The manifest lists 0.5.2.0 as the current version, while 0.5.1.0, 0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain as history. The files are at the archive root; the ZIP contains no parent plugin folder. Download the ZIP and `SHA256SUMS` from the repository directory and verify the SHA-256 checksum. Jellyfin uses the MD5 checksum in the manifest when installing through the plugin catalog.
 
 1. Check the server version through the dashboard or `dpkg-query -W jellyfin-server`. Download the ZIP and verify the SHA-256 checksum.
 2. **Back up before upgrading:** stop Jellyfin and back up the data folder (in particular `<DataPath>/smart-xray/`) as well as the plugin configuration. The database migration is additive, but a rollback to 0.4.1.0 or an older version after the migration has not been tested as a supported path.
-3. Extract as a normal user and copy the contents into the plugin folder `Smart X-Ray_0.5.1.0`. For an update, first back up old plugin folders outside `plugins`. Leave only one copy of the same plugin ID in the plugin directory.
+3. Extract as a normal user and copy the contents into the plugin folder `Smart X-Ray_0.5.2.0`. For an update, first back up old plugin folders outside `plugins`. Leave only one copy of the same plugin ID in the plugin directory.
 4. Restart Jellyfin. From the restart onward, the administration page is available.
 
 ```bash
 (
   set -eu
-  pkg=SmartXRay-0.5.1.0.zip
+  pkg=SmartXRay-0.5.2.0.zip
   grep -F "  $pkg" SHA256SUMS | sha256sum --check -
   staging=$(mktemp -d)
   unzip -q "$pkg" -d "$staging"
   test -f "$staging/Jellyfin.Plugin.SmartXRay.dll"
-  plugin="Smart X-Ray_0.5.1.0"
+  plugin="Smart X-Ray_0.5.2.0"
   target=/var/lib/jellyfin/plugins
   sudo test ! -e "$target/$plugin"
   sudo mkdir -p "$target/$plugin"
@@ -104,7 +104,7 @@ At most **8 references** are stored per identity — across sources; Jellyfin/le
 - The source is active by default (`FaceJellyfinReferences=true`) and retains the previous behavior. Jellyfin person images are localized on demand with `ConvertImageToLocal`; the legacy cache `<DataPath>/smart-xray/portraits/<personGuidN>.jpg` is read.
 - **The provenance is unverified.** Jellyfin person images and the legacy cache may come from third-party sources, such as TMDB. The operator checks the rights before use. Anyone who cannot clarify the provenance deselects **Jellyfin-Porträts und Altbestand als Referenzen verwenden** (Use Jellyfin portraits and legacy cache as references) in the dashboard (or sets `faceJellyfinReferences=false` through the settings) and uses only their own uploads.
 - On first use, Smart X-Ray creates **managed copies** under `<DataPath>/smart-xray/references/` (`face_references` with source `jellyfin` or `jellyfin-cache`). The originals in Jellyfin and under `smart-xray/portraits/` remain untouched. The copies count toward the limit of 8 and cannot be deleted via the **Löschen** (Delete) button in the administration.
-- **One-time import:** Later changes to the Jellyfin image or the legacy cache are not adopted automatically in 0.5.1.0. To update, remove the relevant row in `face_references` and the file under `references/` with the service stopped; on the next use, the current image is copied again.
+- **One-time import:** Later changes to the Jellyfin image or the legacy cache are not adopted automatically in 0.5.2.0. To update, remove the relevant row in `face_references` and the file under `references/` with the service stopped; on the next use, the current image is copied again.
 - **Provenance and switching off:** At startup, the service removes completed windows with matches that depended on a disabled source (TMDB gate closed or Jellyfin/legacy cache off); legacy rows without provenance are then removed conservatively. Cleanup works at window level: other matches in the same window are discarded as well. Switching a source off in the dashboard discards all face windows as before. Provenance is recorded only per actor key as source labels, not per individual image; it can therefore include a source whose image was not actually used.
 
 ### 2. Uploading your own reference images (optional)
@@ -179,4 +179,4 @@ TMDB keys, admin passwords, and session tokens must not appear in arguments, log
 - **Installer backups.** The installer backs up old plugin folders before moving them; its backup directory, rollback steps, and options are in the [installer guide](deploy/README.en.md).
 - **Upgrade/rollback.** The migration to `user_version=6` is additive (new table `cast_edits`; `face_reference_fetches`, `face_windows.ref_sources`, and `face_windows.diag` from 0.4.1.0 remain); back up before upgrading. A rollback to an older version after the migration has not been tested as a supported path. The file and database states belong in a controlled backup; older backups may still contain deleted references or TMDB content.
 
-The server and web tests took place on Windows with Jellyfin 12.4, test media, synthetic face images, and the local worker. The TMDB tests use a fake HTTP handler; a live run against TMDB with a real key, a real written special agreement, and real titles is not part of the automated tests. The Ubuntu commands are written for the native package structure. A native Ubuntu/systemd run of the installer, a hardware-acceleration run, and face recognition with real movies and commercial content were not checked for accuracy. The software does not check rights to reference images or any TMDB agreement. 0.5.1.0 was installed in a production Jellyfin 12.4 instance and checked in a real browser with video; the installer script run against a real Ubuntu instance was not repeated. Further test figures and limits are in the [0.5.1.0 change report](docs/Änderungsbericht-0.5.1.0.en.md#tests-and-evidence), the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md#tests-and-evidence), and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md#tests-and-evidence).
+The server and web tests took place on Windows with Jellyfin 12.4, test media, synthetic face images, and the local worker. The TMDB tests use a fake HTTP handler; a live run against TMDB with a real key, a real written special agreement, and real titles is not part of the automated tests. The Ubuntu commands are written for the native package structure. A native Ubuntu/systemd run of the installer, a hardware-acceleration run, and face recognition with real movies and commercial content were not checked for accuracy. The software does not check rights to reference images or any TMDB agreement. 0.5.1.0 was installed in a production Jellyfin 12.4 instance and checked in a real browser with video. For 0.5.2.0, the new player look was checked with the real CSS in Firefox and stored in the JS Injector; a fresh plugin installation with a server restart and the installer script run against a real Ubuntu instance were not repeated. Further test figures and limits are in the [0.5.2.0 change report](docs/Änderungsbericht-0.5.2.0.en.md#tests-and-evidence), the [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md#tests-and-evidence), and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md#tests-and-evidence).
