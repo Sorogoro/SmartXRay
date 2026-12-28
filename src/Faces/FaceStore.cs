@@ -194,13 +194,17 @@ public sealed partial class Store
         var extras=credits.GroupBy(c=>TmdbJson.ExtraKey(c.PersonId,c.Role)).ToDictionary(
             g=>g.Key,g=>new Credit(g.Key,g.First().Name,g.First().Role));
         var cast=local.Concat(extras.Where(e=>!local.ContainsKey(e.Key))).ToDictionary(e=>e.Key,e=>e.Value);
+        // A face can support that an actor is present. It must not choose one role when the
+        // same actor is credited as several distinct characters (for example twins). Those
+        // ambiguous windows fall back to the general cast instead of forcing a character.
+        var ambiguous = CastResolver.AmbiguousRoleKeys(CastResolver.Build(metadata, m.Cast, CastEditsLocked(m.Id)));
         using var cmd=Command("SELECT events FROM face_windows WHERE id=@p0 AND matches>0 AND pending=0 ORDER BY startMs",m.Id);
         using var r=cmd.ExecuteReader();
         var rows=new List<Appearance>();
         while (r.Read())
         {
             var events=Decode<Appearance[]>(r.GetString(0))!;
-            rows.AddRange(events.Where(a=>cast.ContainsKey(a.Key)));
+            rows.AddRange(events.Where(a=>cast.ContainsKey(a.Key) && !ambiguous.Contains(a.Key)));
         }
         if (rows.Count==0) return null;
         // An imported cast may use different IDs for the very same actor and role.
@@ -209,7 +213,8 @@ public sealed partial class Store
         var mapped=rows.Select(a=>{
             var c=cast[a.Key];
             return identities.TryGetValue((c.Name,c.Role),out var role) ? a with { Key=role.Key } : a;
-        }).ToArray();
+        }).Where(a=>!ambiguous.Contains(a.Key)).ToArray();
+        if (mapped.Length==0) return null;
         var marked=mapped.Where(a=>!local.ContainsKey(a.Key) && extras.ContainsKey(a.Key))
             .Select(a=>a.Key).Distinct(StringComparer.Ordinal).ToArray();
         tmdbExtras = marked;
@@ -218,6 +223,6 @@ public sealed partial class Store
             .Concat(extraPeople.Where(e=>!imported.Any(c=>c.Name==e.Name && c.Role==e.Role)))
             .ToArray();
         return new("smart-xray/1",metadata?.Edition??("Jellyfin "+m.Id),m.DurationMs,
-            "Lokaler Gesichtsabgleich",people,mapped);
+            "Lokaler Gesichtsabgleich",people,mapped,Characters:metadata?.Characters);
     }
 }

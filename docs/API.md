@@ -38,6 +38,51 @@ Beispiel mit [Film.smartxray.json](../examples/Film.smartxray.json)
 
 Bei aktivierter lokaler Gesichtserkennung können für Fassungen ohne Zeitachse zusätzlich geschätzte Auftritte erscheinen. Deren `source` trägt das Präfix `Lokaler Gesichtsabgleich · ` und nennt die Bildquelle, etwa `Trickplay` oder `FFmpeg`. `confidence` ist in diesem Fall die Kosinus-Ähnlichkeit des besten Porträtvergleichs und keine Wahrscheinlichkeit. Die Anzeige verwendet dafür `faceThreshold`, nicht `minConfidence`. Ohne aktivierte Gesichtserkennung werden gespeicherte Schätzungen nicht ausgeliefert. Eine Zeitachse mit mindestens einem Auftritt hat Vorrang. Eine Zeitachse mit leerer `scenes`-Liste kann mit Schätzungen zusammengeführt werden; die Schätzungen bleiben außerhalb von `timelines` gespeichert. Ein `GET` auf diese Route löst keine Gesichtserkennung aus.
 
+## In-Szene, Charaktere und Stimmen (unveröffentlicht)
+
+Die unveröffentlichte Erweiterung ergänzt optionale Charakterdaten und manuelle Besetzungskorrekturen. Bestehende Felder und `smart-xray/1`-Dokumente bleiben gültig. Die vollständige Funktions-, Rechte- und Abnahmebeschreibung steht in der [Anleitung zu In-Szene, Charakteren und Stimmen](Szenen.md).
+
+Jeder Eintrag von `GET /SmartXRay/Items/{itemId}` enthält zusätzlich:
+
+| Feld | Bedeutung |
+|---|---|
+| `characterId` | Wirksame Charakter-ID. Bei Alt-Dokumenten ohne Charakterdaten entspricht sie dem Rollenschlüssel. Mehrere Einträge mit demselben Wert sind Besetzungen/Auftritte einer Rolle. |
+| `characterName` | Wirksamer kanonischer Charakter-/Rollenname. `role` trägt zur Anzeigekompatibilität denselben Wert. |
+| `characterAliases` | Alternativnamen aus Charakterdaten und/oder dem Eintrag, dedupliziert; kann leer sein. |
+| `masked` | `true` für einen maskierten oder vollständig kostümierten Charakter. Das belegt keinen Darsteller. |
+| `twinGroup` | Belegte Zwilling-Gruppe oder `null`. Charaktere derselben Gruppe bleiben getrennt. |
+| `actorId` | Wirksame Darstelleridentität. Mehrere Rollen eines Darstellers teilen sie. Ohne ausdrückliche ID wird sie aus dem normalisierten Namen abgeleitet. |
+| `assignmentCertainty` | `confirmed` oder `estimated`. Eine maskierte Zuordnung ohne ausdrücklichen Wert ist `estimated`. Das beschreibt die Rollen-/Darstellerzuordnung. `estimated` im Ergebnis kennzeichnet davon unabhängig die Gesichtsherkunft der Szenenanwesenheit. |
+| `originalVoices[]` | Alle belegten Originalstimmen. Jeder Eintrag hat `language`, `name`, `original`, `source`. |
+| `dubVoices[]` | Alle belegten Synchronstimmen für die aktive Sprache. Ohne gemeldete Sprache oder passende Angabe leer. |
+
+`originalVoice`, `dubVoice`, `originalSource` und `dubSource` enthalten weiterhin die erste Stimme und ihre Quelle für ältere Clients. Eine zweite Synchronstimme derselben Sprache steht nur in `dubVoices[]`. Stimmen werden nie aus Namen, Rollen, Audiodaten oder TMDB abgeleitet. Exakte doppelte Angaben werden beim Import abgelehnt.
+
+Manuelle Besetzungskorrekturen werden getrennt von der Szenenzeitachse geführt:
+
+- `GET /SmartXRay/Items/{itemId}/Cast` (`RequiresElevation`) liefert `{ "itemId", "entries", "edits" }`: die Einträge der allgemeinen Besetzung mit den obigen Feldern und die gespeicherten manuellen Überschreibungen.
+- `POST /SmartXRay/Items/{itemId}/Cast` (`RequiresElevation`) speichert eine vollständige Überschreibung für eine vorhandene besetzte Rolle. Beispiel-Body:
+
+```json
+{
+  "key": "hero-a",
+  "characterId": "hero",
+  "characterName": "Hero",
+  "aliases": ["Hero / Person X"],
+  "actorId": "demo-a",
+  "actorName": null,
+  "masked": true,
+  "twinGroup": null,
+  "assignment": "estimated",
+  "characterImage": true
+}
+```
+
+`null` erzwingt keinen Wert; `aliases: []` leert die manuellen Alternativnamen. `assignment` ist `confirmed` oder `estimated`. Ohne Angabe gilt bei maskierten Figuren wieder die Schätzung. Unbekannte Rollenschlüssel, ungültige IDs, mehr als 20 Alternativnamen, zu lange Namen oder ungültige Zuordnungswerte ergeben 400. Für den Body gelten die üblichen Request-Grenzen.
+- `DELETE /SmartXRay/Items/{itemId}/Cast/{key}` (`RequiresElevation`) entfernt die Überschreibung; 204 bei Entfernung, 404 bei unbekannter Rolle/Überschreibung. Überschreibungen werden außerdem entfernt, wenn ein Ersatzimport der Rolle eine andere Identität gibt oder die Dateifassung wechselt.
+
+Ein Darsteller, der mehreren unterschiedlichen Charakteren zugeordnet ist, gilt für die gesichtsbasierte Szenenanzeige als mehrdeutig: Gespeicherte Gesichtstreffer dieses Darstellers werden keiner dieser Rollen zugeordnet; die allgemeine Besetzung bleibt. Zwillinge mit verschiedenen Darstellern werden mit einer höheren Worker-Marge von 0,15 abgeglichen, wenn beide besten Kandidaten derselben belegten `twinGroup` angehören; andernfalls wird der Treffer verworfen. Rechte, Quellen-Gates und Aufbewahrung der Referenzen ändern sich dadurch nicht. Siehe [Architektur](Architektur.md#charaktere-stimmen-und-zwillinge-unveröffentlicht).
+
 ## Lokale Gesichtserkennung
 
 `POST /SmartXRay/Items/{itemId}/Faces?positionMs=87000` fordert die Prüfung des 60-Sekunden-Fensters an, das diese Position enthält. `positionMs` ist optional und standardmäßig 0; der Wert muss kleiner als die Laufzeit sein. Die Route verlangt Administratorrechte (`RequiresElevation`) und wertet keinen Request-Body aus. Sie liefert weder Bilder noch Gesichtsausschnitte oder Einbettungsvektoren zurück.
@@ -199,8 +244,9 @@ TMDB nutzt die vorhandenen Hintergrundjobs und hat keine eigene Warteschlange un
 |---|---|
 | `format`, `edition`, `durationMs`, `source` | Feste Formatkennung, eindeutige Bezeichnung der Referenzfassung, Dauer größer null bis 48 Stunden, Herkunft |
 | `mediaId` | Optional lokal, extern Pflicht. Beispiele sind `movie:tmdb:123`, `episode:imdb:tt789` und `episode:tvdb:456`. Muss zu den IDs der Datei passen. Keine Serien-ID als Episoden-ID verwenden. |
-| `people` | 1 bis 1.000 Einträge mit `key`, `name`, optional `role`, `voices` und `characterImage`. Schlüssel je Dokument eindeutig, 1 bis 80 ASCII-Buchstaben, Ziffern, Bindestrich oder Unterstrich. Präfix `jf-` ist reserviert. Keine frei wählbare Bild-URL. |
-| `voices` | Bis 80 Einträge pro Rolle mit `language`, `name`, `original` als explizitem Boolean und `source`. Eine Originalstimme, pro normalisierter Sprache höchstens eine Synchronstimme. |
+| `people` | 1 bis 1.000 Einträge mit `key`, `name`, optional `role`, `voices`, `characterImage` sowie den zusätzlichen Feldern `characterId`, `actorId`, `assignment`, `characterAliases`, `masked` und `twinGroup`. Schlüssel je Dokument eindeutig, 1 bis 80 ASCII-Buchstaben, Ziffern, Bindestrich oder Unterstrich. Präfix `jf-` ist reserviert. Keine frei wählbare Bild-URL. |
+| `characters` | Optional, bis 2.000 Charaktereinträge mit `id`, `name`, optional `aliases` (bis 20), `masked`, `twinGroup` und `image`. IDs folgen den Rollenschlüsselregeln. |
+| `voices` | Bis 80 Einträge pro Rolle mit `language`, `name`, `original` als explizitem Boolean und `source`. Mehrere Originalstimmen und mehrere Synchronstimmen pro normalisierter Sprache sind zulässig, sofern es unterschiedliche Angaben sind. |
 | `scenes` | Bis 50.000 belegte Auftritte, auch überlappend. `startMs`, `endMs`, `key` einer Person, `confidence` von 0 bis 1, optional eigene `source`. Leere Bereiche bleiben unbekannt. Höchstens 256 gleichzeitig aktive Einträge, maximal 500.000 aufsummierte aktive Einträge über alle Intervallgrenzen. |
 | `requireSync`, `anchors` | Für abweichende oder unsichere Fassungen `true` setzen. Bei einer Abweichung über 250 ms oder zentralem Import ist Abgleich zwingend. Dann mindestens drei aufsteigende Anker, höchstens 20.000 mit `atMs` und 16-stelligem hexadezimalen `hash`. [Algorithmus und CLI](Analyse.md) |
 | `license` | Bei zentraler Herkunft Pflicht. Die Angabe dokumentiert die erlaubte Nutzung. Die Rechteprüfung liegt beim Betreiber. |
@@ -213,7 +259,7 @@ Die Version 1 des vorhandenen Jellyfin-X-Ray-Ergebnisdokuments wird über `clust
 {"key":"mira","language":"it","name":"Lia Neve","original":false}
 ```
 
-Leerer Name entfernt die betreffende manuelle Angabe. Bei der Originalstimme gibt es nur einen Eintrag. Sprachcodes wie `de-DE`, `deu` und `ger` werden auf `de` abgebildet. Regionsvarianten und mehrere Synchronstudios derselben Sprache werden in dieser Version nicht unterschieden.
+Leerer Name entfernt die betreffende manuelle Angabe. Die Korrektur ersetzt den Platz „Original“ oder „Synchronstimme dieser Sprache“ durch eine einzelne manuelle Stimme; weitere importierte Stimmen desselben Platzes werden für die Anzeige verdeckt und nach dem Entfernen wieder sichtbar. Sprachcodes wie `de-DE`, `deu` und `ger` werden auf `de` abgebildet. Regionsvarianten und mehrere Synchronstudios derselben Sprache werden weiterhin nicht unterschieden. Mehrere Original- und Synchronstimmen werden über `people[].voices` importiert, nicht über diese Einzelkorrektur.
 
 ## Administration
 

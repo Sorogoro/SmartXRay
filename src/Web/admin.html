@@ -215,7 +215,7 @@
             </form>
             <form class="sxr-box" id="sxr-voice">
                 <h2>Stimmen bearbeiten</h2>
-            <p class="sxr-hint">Pro Rolle gibt es eine Originalstimme und je Sprache eine Synchronstimme. Eine übersetzte Rollenbezeichnung belegt keine Synchronstimme.</p>
+            <p class="sxr-hint">Importierte Rollen dürfen mehrere Original- und Synchronstimmen je Sprache enthalten. Die manuelle Korrektur ersetzt nur den gewählten Platz (Original oder eine Sprache); „Korrektur entfernen“ stellt die importierten Angaben wieder her. Eine übersetzte Rollenbezeichnung belegt keine Synchronstimme.</p>
                 <fieldset id="sxr-voice-fields">
                     <div class="sxr-grid">
                         <label>Charakter oder Rolle<select name="key" required></select></label>
@@ -237,6 +237,42 @@
                     </div>
                 </fieldset>
                 <p role="status" id="sxr-voice-result"></p>
+            </form>
+            <form class="sxr-box" id="sxr-cast">
+                <h2>Charaktere und Zuordnungen</h2>
+                <p class="sxr-hint">Manuelle Zuordnung für die ausgewählte Fassung. Sie ändert die Szenenzeitachse nicht. Charakter-ID und Darsteller-ID halten Mehrfachrollen, mehrere Besetzungen und Zwillinge auseinander. „Maskiert/kostümiert“ wird ohne ausdrückliche Bestätigung als Schätzung angezeigt; ein Kostüm allein belegt keinen Darsteller. Charakterbilder liegen als JPEG unter <code>&lt;DataPath&gt;/smart-xray/characters/&lt;ItemId&gt;/&lt;Charakter-ID&gt;.jpg</code> oder unter dem bisherigen Rollen-Schlüssel.</p>
+                <fieldset id="sxr-cast-fields">
+                    <div class="sxr-grid">
+                        <label>Rolle<select name="key" required></select></label>
+                        <label>Charakter-ID (optional)<input name="characterId" maxlength="80" pattern="[A-Za-z0-9_-]{1,80}"></label>
+                        <label>Charaktername<input name="characterName" maxlength="300"></label>
+                        <label>Alternativnamen (Komma-getrennt)<input name="aliases" maxlength="3600"></label>
+                        <label>Darsteller-ID (optional)<input name="actorId" maxlength="80" pattern="[A-Za-z0-9_-]{1,80}"></label>
+                        <label>Anzeigename Darsteller (optional)<input name="actorName" maxlength="180"></label>
+                        <label>Maskiert oder vollständig kostümiert<select name="masked">
+                            <option value="">Vom Import übernehmen</option>
+                            <option value="true">Ja</option>
+                            <option value="false">Nein</option>
+                        </select></label>
+                        <label>Zuordnung<select name="assignment">
+                            <option value="">Automatisch (maskiert: Schätzung)</option>
+                            <option value="confirmed">Belegt / bestätigt</option>
+                            <option value="estimated">Schätzung</option>
+                        </select></label>
+                        <label>Zwilling-Gruppe (optional)<input name="twinGroup" maxlength="80" pattern="[A-Za-z0-9_-]{1,80}"></label>
+                        <label>Lokales Charakterbild<select name="characterImage">
+                            <option value="">Vom Import übernehmen</option>
+                            <option value="true">Ja</option>
+                            <option value="false">Nein</option>
+                        </select></label>
+                    </div>
+                    <p class="sxr-hint" id="sxr-cast-current"></p>
+                    <div class="sxr-inline">
+                        <button class="sxr-primary" type="submit">Zuordnung speichern</button>
+                        <button id="sxr-cast-reset" type="button">Überschreibung entfernen</button>
+                    </div>
+                </fieldset>
+                <p role="status" id="sxr-cast-result"></p>
             </form>
         </div>
     </details>
@@ -440,6 +476,8 @@
     let referencesLoading = false;
     let referenceBusy = false;
     const voice = el('voice').elements;
+    const cast = el('cast').elements;
+    const castEntries = new Map();
     function resetItem() {
         generation++;
         selected = null;
@@ -449,18 +487,48 @@
         el('tools').hidden = true;
         el('selection').textContent = '';
         el('voice').reset();
+        el('cast').reset();
+        castEntries.clear();
         el('import').reset();
         faces.reset();
         faceRequest = null;
         clearReferencesView();
         checkSources();
-        for (const section of ['voice', 'import', 'search', 'face', 'references']) report(section + '-result');
+        for (const section of ['voice', 'cast', 'import', 'search', 'face', 'references']) report(section + '-result');
     }
+
+    function fillCast() {
+        const entry = castEntries.get(cast.key.value);
+        el('cast-fields').disabled = !entry;
+        if (!entry) {
+            el('cast-current').textContent = '';
+            return;
+        }
+        cast.characterId.value = entry.characterId || '';
+        cast.characterName.value = entry.characterName || entry.role || '';
+        cast.aliases.value = (entry.characterAliases || []).join(', ');
+        cast.actorId.value = entry.actorId || '';
+        cast.actorName.value = entry.name || '';
+        cast.masked.value = entry.masked ? 'true' : 'false';
+        cast.assignment.value = entry.assignmentCertainty === 'estimated' ? 'estimated' : 'confirmed';
+        cast.twinGroup.value = entry.twinGroup || '';
+        cast.characterImage.value = entry.characterImageId === 'local' ? 'true' : '';
+        el('cast-current').textContent = 'Aktuell wirksam: ' + [
+            entry.name,
+            entry.role,
+            entry.masked ? 'maskiert/kostümiert' : null,
+            entry.assignmentCertainty === 'estimated' ? 'Zuordnung geschätzt' : entry.assignmentCertainty === 'confirmed' ? 'Zuordnung belegt' : null,
+            entry.characterId ? 'Charakter-ID ' + entry.characterId : null
+        ].filter(Boolean).join(' · ') + '.';
+    }
+    cast.key.addEventListener('change', fillCast);
 
     async function readRoles(id, current) {
         const data = await read('Items/' + id);
         if (generation !== current || selected !== id) return;
         voice.key.replaceChildren();
+        cast.key.replaceChildren();
+        castEntries.clear();
         if (data.itemId && compact(id) !== compact(data.itemId)) {
             report('voice-result', 'Die laufende Sitzung verwendet eine andere Fassung. Ihre ID direkt auswählen.', true);
         } else {
@@ -468,10 +536,15 @@
                 if (!entry.key) continue;
                 const description = [entry.name, entry.role, entry.key.startsWith('jf-') ? 'Jellyfin' : entry.key];
                 voice.key.add(new Option(description.filter(Boolean).join(' · '), entry.key));
+                const castDescription = [entry.name, entry.role, entry.masked ? 'maskiert/kostümiert' : null,
+                    entry.assignmentCertainty === 'estimated' ? 'Zuordnung geschätzt' : null, entry.key];
+                cast.key.add(new Option(castDescription.filter(Boolean).join(' · '), entry.key));
+                castEntries.set(entry.key, entry);
             }
             if (!voice.key.length) report('voice-result', 'Keine Rollen vorhanden. Zuerst eine Besetzung importieren.');
         }
         el('voice-fields').disabled = !voice.key.length;
+        fillCast();
     }
 
     async function selectItem() {
@@ -1115,6 +1188,44 @@
 
     el('voice').onsubmit = event => { event.preventDefault(); void saveVoice(false); };
     el('revert').onclick = () => saveVoice(true);
+
+    async function saveCast(clear) {
+        if (!selected || !cast.key.value) return;
+        const key = cast.key.value;
+        if (clear && !window.confirm('Manuelle Charakter- und Darsteller-Überschreibung dieser Rolle entfernen? Die importierten bzw. Jellyfin-Angaben werden wieder wirksam.')) return;
+        const current = generation;
+        const payload = {
+            key,
+            actorId: cast.actorId.value.trim() || null,
+            actorName: cast.actorName.value.trim() || null,
+            characterId: cast.characterId.value.trim() || null,
+            characterName: cast.characterName.value.trim() || null,
+            aliases: cast.aliases.value.split(',').map(value => value.trim()).filter(Boolean),
+            masked: cast.masked.value === 'true',
+            twinGroup: cast.twinGroup.value.trim() || null,
+            assignment: cast.assignment.value || null,
+            characterImage: cast.characterImage.value === '' ? null : cast.characterImage.value === 'true'
+        };
+        el('cast-fields').disabled = true;
+        try {
+            if (clear) await del('Items/' + selected + '/Cast/' + encodeURIComponent(key));
+            else await write('Items/' + selected + '/Cast', payload);
+            if (generation !== current) return;
+            report('cast-result', clear ? 'Überschreibung entfernt.' : 'Zuordnung gespeichert.');
+            await readRoles(selected, current).catch(() => {
+                if (generation === current) report('cast-result', 'Rollen erneut laden.', true);
+            });
+            report('voice-result');
+        } catch (reason) {
+            if (generation === current) report('cast-result', reason?.status === 404 && clear
+                ? 'Keine manuelle Überschreibung vorhanden.'
+                : 'Änderung fehlgeschlagen. Rollen-ID, Charakter-ID, Alias und Zuordnung prüfen.', true);
+        } finally {
+            if (generation === current) fillCast();
+        }
+    }
+    el('cast').onsubmit = event => { event.preventDefault(); void saveCast(false); };
+    el('cast-reset').onclick = () => void saveCast(true);
     page.addEventListener('viewshow', () => refresh(true));
     page.addEventListener('viewhide', resetItem);
 })();

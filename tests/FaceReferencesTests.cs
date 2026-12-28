@@ -237,13 +237,13 @@ public class FaceReferencesTests
         using var store = new Store(box.Db);
         Assert.Equal(new[] { "id", "identity", "name", "source", "file_name", "sha256", "bytes", "added", "expires", "rights", "note" },
             RefData.Columns(box.Db, "face_references"));
-        Assert.Equal(5L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
+        Assert.Equal(6L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
         Assert.Equal("keep", RefData.Sql(box.Db, "SELECT value FROM legacy_marker"));
         var added = store.AddFaceReference(new FaceReferenceRow(0, "tmdb:7", "Anna", FaceReferenceSources.Operator,
             new string('a', 32) + ".jpg", new string('b', 64), 123, RefData.Clock, null, FaceReferenceSources.OperatorRights, null));
         Assert.Equal(FaceReferenceAdd.Added, added.Status);
         Assert.Single(store.FaceReferences("tmdb:7"));
-        Assert.Equal(5L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
+        Assert.Equal(6L, Convert.ToInt64(RefData.Sql(box.Db, "PRAGMA user_version")));
     }
 
     [Fact]

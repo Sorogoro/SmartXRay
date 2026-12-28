@@ -40,6 +40,51 @@ Example with [Film.smartxray.json](../examples/Film.smartxray.json)
 
 With local face recognition enabled, estimated appearances can additionally appear for versions without a timeline. Their `source` carries the prefix `Lokaler Gesichtsabgleich · ` and names the image source, such as `Trickplay` or `FFmpeg`. In this case, `confidence` is the cosine similarity of the best portrait comparison and not a probability. For this, the display uses `faceThreshold`, not `minConfidence`. Without enabled face recognition, stored estimates are not delivered. A timeline with at least one appearance takes precedence. A timeline with an empty `scenes` list can be merged with estimates; the estimates remain stored outside `timelines`. A `GET` on this route does not trigger face recognition.
 
+## In-scene, characters and voices (unreleased)
+
+The unreleased extension adds optional character metadata and manual cast corrections. Existing fields and `smart-xray/1` documents remain valid. The full feature, rights and acceptance description is in the [in-scene, character and voice guide](Szenen.en.md).
+
+Each entry of `GET /SmartXRay/Items/{itemId}` additionally contains:
+
+| Field | Meaning |
+|---|---|
+| `characterId` | Effective character ID. For legacy documents without character data it equals the role key. Several entries with the same value are castings/appearances of one role. |
+| `characterName` | Effective canonical character/role name. `role` carries the same value for display compatibility. |
+| `characterAliases` | Alternates from character data and/or the credit, deduplicated; possibly empty. |
+| `masked` | `true` for a masked or fully costumed character. This never proves a performer. |
+| `twinGroup` | Documented twin group or `null`. Characters with the same group remain separate. |
+| `actorId` | Effective performer identity. Multiple roles of one performer share it. It is derived from the normalised name when no explicit ID exists. |
+| `assignmentCertainty` | `confirmed` or `estimated`. A masked assignment without an explicit value is `estimated`. This describes the role/performer mapping. `estimated` on the result independently marks face-derived scene presence. |
+| `originalVoices[]` | All documented original voices. Each item has `language`, `name`, `original`, `source`. |
+| `dubVoices[]` | All documented dub voices for the active language. Empty without a reported language or a matching claim. |
+
+`originalVoice`, `dubVoice`, `originalSource` and `dubSource` still contain the first voice and its source for older clients. A second dub voice of the same language is only present in `dubVoices[]`. Voices are never derived from names, roles, audio metadata or TMDB. Exact duplicate claims are rejected on import.
+
+Manual cast corrections are managed separately from the scene timeline:
+
+- `GET /SmartXRay/Items/{itemId}/Cast` (`RequiresElevation`) returns `{ "itemId", "entries", "edits" }`: the general-cast entries with the fields above and the stored manual overrides.
+- `POST /SmartXRay/Items/{itemId}/Cast` (`RequiresElevation`) stores a complete override for one existing credited role. Body example:
+
+```json
+{
+  "key": "hero-a",
+  "characterId": "hero",
+  "characterName": "Hero",
+  "aliases": ["Hero / Person X"],
+  "actorId": "demo-a",
+  "actorName": null,
+  "masked": true,
+  "twinGroup": null,
+  "assignment": "estimated",
+  "characterImage": true
+}
+```
+
+`null` does not force a value; `aliases: []` clears the manual aliases. `assignment` is `confirmed` or `estimated`. Without it, a masked assignment defaults to estimated. Unknown role keys, invalid IDs, more than 20 aliases, names over the allowed length or invalid assignment values return 400. The body is limited by the normal request limits.
+- `DELETE /SmartXRay/Items/{itemId}/Cast/{key}` (`RequiresElevation`) removes the override; 204 when removed, 404 for an unknown role/override. Overrides are also removed when a replacement import gives the role a different identity or the file version changes.
+
+An actor credited as several distinct characters is treated as ambiguous for face-derived scene display: stored face hits for that actor are not mapped to one of those roles, so the general cast remains. Twins played by different actors are matched with a higher worker margin of 0.15 when both top candidates share a documented `twinGroup`; otherwise the hit is discarded. This changes no reference rights, source gates or retention. See [architecture](Architektur.en.md#characters-voices-and-twins-unreleased).
+
 ## Local face recognition
 
 `POST /SmartXRay/Items/{itemId}/Faces?positionMs=87000` requests the check of the 60-second window that contains this position. `positionMs` is optional and defaults to 0; the value must be less than the runtime. The route requires administrator rights (`RequiresElevation`) and does not evaluate a request body. It returns neither images nor face crops or embedding vectors.
@@ -201,8 +246,9 @@ TMDB uses the existing background jobs and has no queue of its own and no librar
 |---|---|
 | `format`, `edition`, `durationMs`, `source` | Fixed format identifier, unique designation of the reference version, duration greater than zero up to 48 hours, provenance |
 | `mediaId` | Optional locally, required externally. Examples are `movie:tmdb:123`, `episode:imdb:tt789`, and `episode:tvdb:456`. Must match the IDs of the file. Do not use a series ID as an episode ID. |
-| `people` | 1 to 1,000 entries with `key`, `name`, optional `role`, `voices`, and `characterImage`. Keys must be unique per document and consist of 1 to 80 ASCII letters, digits, hyphens, or underscores. The `jf-` prefix is reserved. No freely selectable image URL. |
-| `voices` | Up to 80 entries per role with `language`, `name`, `original` as an explicit Boolean, and `source`. One original voice, at most one dub voice per normalized language. |
+| `people` | 1 to 1,000 entries with `key`, `name`, optional `role`, `voices`, `characterImage`, and the additive fields `characterId`, `actorId`, `assignment`, `characterAliases`, `masked`, and `twinGroup`. Keys must be unique per document and consist of 1 to 80 ASCII letters, digits, hyphens, or underscores. The `jf-` prefix is reserved. No freely selectable image URL. |
+| `characters` | Optional, up to 2,000 character records with `id`, `name`, optional `aliases` (up to 20), `masked`, `twinGroup`, and `image`. IDs follow the role-key rules. |
+| `voices` | Up to 80 entries per role with `language`, `name`, `original` as an explicit Boolean, and `source`. Multiple original voices and multiple dub voices per normalized language are allowed when they are distinct claims. |
 | `scenes` | Up to 50,000 attested appearances, including overlapping ones. `startMs`, `endMs`, `key` of a person, `confidence` from 0 to 1, optionally a custom `source`. Empty ranges remain unknown. At most 256 simultaneously active entries, at most 500,000 accumulated active entries across all interval boundaries. |
 | `requireSync`, `anchors` | Set to `true` for deviating or uncertain versions. For a deviation over 250 ms or a central import, matching is mandatory. Then at least three ascending anchors, at most 20,000 with `atMs` and a 16-character hexadecimal `hash`. [Algorithm and CLI](Analyse.en.md) |
 | `license` | Required for central provenance. The information documents the permitted use. The rights review lies with the operator. |
@@ -215,7 +261,7 @@ Version 1 of the existing Jellyfin X-Ray result document is recognized via `clus
 {"key":"mira","language":"it","name":"Lia Neve","original":false}
 ```
 
-An empty name removes the corresponding manual entry. For the original voice, there is only one entry. Language codes such as `de-DE`, `deu`, and `ger` are mapped to `de`. Regional variants and multiple dubbing studios for the same language are not distinguished in this version.
+An empty name removes the corresponding manual entry. The correction replaces the “original” slot or the “dub voice for this language” slot with one manual voice; further imported voices in that slot are hidden for display and reappear after removal. Language codes such as `de-DE`, `deu`, and `ger` are mapped to `de`. Regional variants and multiple dubbing studios for the same language remain undistinguished. Multiple original and dub voices are imported through `people[].voices`, not through this single correction.
 
 ## Administration
 

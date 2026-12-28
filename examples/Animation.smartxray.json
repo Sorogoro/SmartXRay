@@ -1,0 +1,60 @@
+{
+  "format": "smart-xray/1",
+  "edition": "Demo-Animation, 40 Sekunden",
+  "durationMs": 40000,
+  "source": "Fiktiver Testdatensatz (keine realen Sprecherangaben)",
+  "license": "CC0-1.0",
+  "characters": [
+    { "id": "nova", "name": "Nova", "aliases": ["Kapitänin Nova"], "image": true },
+    { "id": "clank", "name": "Clank", "image": true }
+  ],
+  "people": [
+    {
+      "key": "nova-adult",
+      "name": "Ava Synthetic",
+      "role": "Nova",
+      "characterId": "nova",
+      "actorId": "demo-ava",
+      "assignment": "confirmed",
+      "characterImage": true,
+      "voices": [
+        { "language": "en", "name": "Ava Synthetic", "original": true, "source": "Fiktiver Demo-Originalcast" },
+        { "language": "de", "name": "Lena Beispiel", "original": false, "source": "Fiktiver Demo-Synchroncast DE" },
+        { "language": "it", "name": "Lucia Esempio", "original": false, "source": "Fiktiver Demo-Synchroncast IT" }
+      ]
+    },
+    {
+      "key": "nova-young",
+      "name": "Mia Synthetic",
+      "role": "Nova (jung)",
+      "characterId": "nova",
+      "actorId": "demo-mia",
+      "assignment": "confirmed",
+      "voices": [
+        { "language": "en", "name": "Mia Synthetic", "original": true, "source": "Fiktiver Demo-Originalcast (junge Nova)" },
+        { "language": "de", "name": "Nora Beispiel", "original": false, "source": "Fiktiver Demo-Synchroncast DE (jung)" },
+        { "language": "it", "name": "Marta Esempio", "original": false, "source": "Fiktiver Demo-Synchroncast IT (jung)" }
+      ]
+    },
+    {
+      "key": "clank",
+      "name": "Ava Synthetic",
+      "role": "Clank",
+      "characterId": "clank",
+      "actorId": "demo-ava",
+      "assignment": "confirmed",
+      "voices": [
+        { "language": "en", "name": "Ava Synthetic", "original": true, "source": "Fiktiver Demo-Originalcast" },
+        { "language": "de", "name": "Lena Beispiel", "original": false, "source": "Fiktiver Demo-Synchroncast DE" },
+        { "language": "it", "name": "Lucia Esempio", "original": false, "source": "Fiktiver Demo-Synchroncast IT" }
+      ]
+    }
+  ],
+  "scenes": [
+    { "startMs": 0, "endMs": 10000, "key": "nova-adult", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 0, "endMs": 10000, "key": "clank", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 10000, "endMs": 20000, "key": "nova-young", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 20000, "endMs": 30000, "key": "nova-adult", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 30000, "endMs": 40000, "key": "clank", "confidence": 1.0, "source": "Demo-Zeitachse" }
+  ]
+}

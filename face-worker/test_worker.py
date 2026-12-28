@@ -18,9 +18,14 @@ worker.load_libraries(1, 512)
 np, cv = worker.np, worker.cv
 
 
-def request(portraits, frames):
-    return {"portraits": [{"key": key, "path": str(path)} for key, path in portraits],
-            "frames": frames, "threshold": .55, "margin": .10}
+def request(portraits, frames, twin_groups=None, twin_margin=None):
+    payload = {"portraits": [{"key": key, "path": str(path)} for key, path in portraits],
+               "frames": frames, "threshold": .55, "margin": .10}
+    if twin_groups is not None:
+        payload["twinGroups"] = twin_groups
+    if twin_margin is not None:
+        payload["twinMargin"] = twin_margin
+    return payload
 
 
 def tile(image, index=0, columns=1):
@@ -63,6 +68,39 @@ class WorkerTests(unittest.TestCase):
         self.assertIsNone(identify(["a", "b", "b"], [.80, .60, .72]))
         # A single actor may have many images; no other actor exists to compete with.
         self.assertEqual(identify(["a"] * 64, [.20] * 63 + [.90]), ("a", .90))
+
+    def test_twins_need_the_larger_margin_only_against_each_other(self):
+        x = np.array([1., 0.])
+        scores = np.array([[.78, 0.], [.66, 0.]])
+        twins = [frozenset({"a", "b"})]
+        # Ordinary actors: a gap of .12 is sufficient.
+        self.assertEqual(worker.identify(x, ["a", "b"], scores, .55, .10), ("a", .78))
+        # Documented twins: the same gap is ambiguous and yields no forced assignment.
+        self.assertIsNone(worker.identify(x, ["a", "b"], scores, .55, .10, twins, .15))
+        # A clearly separated twin may still be matched.
+        clear = np.array([[.86, 0.], [.66, 0.]])
+        self.assertEqual(worker.identify(x, ["a", "b"], clear, .55, .10, twins, .15), ("a", .86))
+        # A non-twin runner-up does not trigger the higher twin margin.
+        other = np.array([[.78, 0.], [.66, 0.]])
+        self.assertEqual(worker.identify(x, ["a", "c"], other, .55, .10, twins, .15), ("a", .78))
+        # A twin group of one actor and a different actor is not a twin comparison.
+        self.assertEqual(worker.identify(x, ["a", "c"], other, .55, .10,
+                                         [frozenset({"a", "b"})], .15), ("a", .78))
+
+    def test_protocol_validates_and_forwards_twin_groups(self):
+        engine = object.__new__(worker.Engine)
+        with patch.object(engine, "portrait", return_value=np.array([1., 0.])), \
+                patch.object(engine, "scan", return_value=(True, [])) as scan:
+            result = engine.process(request([("a", "/a.jpg"), ("b", "/b.jpg")], [tile("/s.jpg")],
+                                            [["a", "b"]], .20))
+        self.assertTrue(result["ok"])
+        self.assertEqual(scan.call_args.args[5:], ([frozenset({"a", "b"})], .20))
+        for bad in ([["a"]], [["a", "a"]], [["a", "unknown"]], [["a", "b"], ["b", "c"]], "a",
+                    [["a", 7]]):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                engine.process(request([("a", "/a.jpg"), ("b", "/b.jpg"), ("c", "/c.jpg")], [], bad))
+        with self.assertRaises(ValueError):
+            engine.process(request([("a", "/a.jpg"), ("b", "/b.jpg")], [], [["a", "b"]], .09))
 
     def test_decode_once_per_sheet_invalidation_and_tile_shape(self):
         engine = object.__new__(worker.Engine)

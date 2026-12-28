@@ -9,17 +9,27 @@ namespace SmartXRay;
 public sealed record Media(string Id, string Fingerprint, long DurationMs, string[] Identities,
     long Size, DateTime ModifiedUtc, string LibraryId, Credit[] Cast, string? TmdbKey = null);
 public sealed record Voice(string Language, string Name, [property:JsonRequired] bool Original, string Source);
+/// <summary>Canonical character data for a title or episode. Credited role keys remain the scene identifiers.</summary>
+public sealed record Character(string Id, string Name, string[]? Aliases = null, bool Masked = false,
+    string? TwinGroup = null, bool Image = false);
 public sealed record Credit(string Key, string Name, string? Role = null, Voice[]? Voices = null,
-    string? ImageId = null, bool CharacterImage = false);
+    string? ImageId = null, bool CharacterImage = false, string? CharacterId = null, string? ActorId = null,
+    string? Assignment = null, string[]? CharacterAliases = null, bool? Masked = null, string? TwinGroup = null);
 public sealed record Appearance([property:JsonRequired] long StartMs, long EndMs, string Key,
     [property:JsonRequired] double Confidence, string? Source = null);
 public sealed record Timeline(string Format, string Edition, long DurationMs, string Source, Credit[] People,
     Appearance[] Scenes, string? MediaId = null, FrameMark[]? Anchors = null, string? License = null,
-    bool RequireSync = false);
+    bool RequireSync = false, Character[]? Characters = null);
 public sealed record ChangeVoice(string Key, string Language, string Name, [property:JsonRequired] bool Original);
+/// <summary>Manual, additive correction of one credited role. Null fields clear the manual value.</summary>
+public sealed record CastEdit(string Key, string? ActorId = null, string? ActorName = null,
+    string? CharacterId = null, string? CharacterName = null, string[]? Aliases = null, bool? Masked = null,
+    string? TwinGroup = null, string? Assignment = null, bool? CharacterImage = null);
 public sealed record Entry(string Key, string Name, string? Role, string? OriginalVoice, string? DubVoice,
     string? ImageId, string? CharacterImageId, string Source, double? Confidence,
-    string? OriginalSource, string? DubSource);
+    string? OriginalSource, string? DubSource, string? CharacterId = null, string? CharacterName = null,
+    string[]? CharacterAliases = null, bool Masked = false, string? TwinGroup = null, string? ActorId = null,
+    string AssignmentCertainty = "confirmed", Voice[]? OriginalVoices = null, Voice[]? DubVoices = null);
 public sealed record Result(string ItemId, bool InScene, long StartMs, long EndMs, string Language,
     string Edition, Entry[] Entries, bool Tmdb = false, bool Estimated = false);
 
@@ -81,7 +91,8 @@ public static partial class Importer
             : root.RootElement.Deserialize<Timeline>(Json)!;
         Check(doc.Format == "smart-xray/1" && Text(doc.Source) && Text(doc.Edition) &&
             doc.DurationMs is > 0 and <= 172800000 && doc.People is { Length: > 0 and <= 1000 }
-            && doc.Scenes is { Length: <= 50000 } && (doc.MediaId == null || media.Identities.Contains(doc.MediaId)));
+            && doc.Scenes is { Length: <= 50000 } && (doc.MediaId == null || media.Identities.Contains(doc.MediaId))
+            && doc.Characters is not { Length: > 2000 });
         if (remote)
         {
             Check(Text(doc.License, 300) && doc.MediaId != null && doc.MediaId == media.Identities.FirstOrDefault());
@@ -98,16 +109,33 @@ public static partial class Importer
                 mark.Hash is { Length: 16 } && mark.Hash.All(char.IsAsciiHexDigit));
             last = mark!.AtMs;
         }
+        var characters = new HashSet<string>();
+        foreach (var character in doc.Characters ?? [])
+        {
+            Check(character != null && KeyPattern().IsMatch(character.Id) &&
+                Text(character.Name) && character.Aliases is not { Length: > 20 } &&
+                (character.TwinGroup == null || KeyPattern().IsMatch(character.TwinGroup)));
+            Check(character!.Aliases == null || character.Aliases.All(alias => Text(alias)));
+            Check(characters.Add(character.Id));
+        }
         var keys = new HashSet<string>();
         foreach (var c in doc.People)
         {
             Check(c != null && c.Key != null && KeyPattern().IsMatch(c.Key) && !c.Key.StartsWith("jf-",StringComparison.Ordinal) && keys.Add(c.Key)
-                && Text(c.Name) && (string.IsNullOrEmpty(c.Role) || Text(c.Role, 300)) && c.Voices is not { Length: > 80 });
-            var langs = new HashSet<string>();
+                && Text(c.Name) && (string.IsNullOrEmpty(c.Role) || Text(c.Role, 300)) && c.Voices is not { Length: > 80 }
+                && (c.CharacterId == null || KeyPattern().IsMatch(c.CharacterId))
+                && (c.ActorId == null || KeyPattern().IsMatch(c.ActorId))
+                && (c.TwinGroup == null || KeyPattern().IsMatch(c.TwinGroup))
+                && (c.Assignment == null || CastAssignments.IsValid(c.Assignment))
+                && c.CharacterAliases is not { Length: > 20 });
+            Check(c!.CharacterAliases == null || c.CharacterAliases.All(alias => Text(alias)));
+            // Multiple original speakers and several dub speakers for one language are valid.
+            // Only exact duplicate claims are rejected; the source stays an explicit part of each claim.
+            var claims = new HashSet<(bool Original, string Language, string Name, string Source)>();
             foreach (var v in c!.Voices ?? [])
             {
                 Check(v != null && Text(v.Language, 35) && Languages.Normalize(v.Language) != "" && Text(v.Name)
-                    && Text(v.Source) && langs.Add(v.Original ? "original" : Languages.Normalize(v.Language)));
+                    && Text(v.Source) && claims.Add((v.Original, Languages.Normalize(v.Language), v.Name, v.Source)));
             }
         }
         foreach (var s in doc.Scenes)
@@ -118,7 +146,11 @@ public static partial class Importer
         var portraits = media.Cast.DistinctBy(x => x.Name).ToDictionary(x => x.Name, x => x.ImageId);
         return doc with {
             People = doc.People.Select(c => c with {
-                ImageId = portraits.GetValueOrDefault(c.Name), CharacterImage = !remote && c.CharacterImage
+                ImageId = portraits.GetValueOrDefault(c.Name), CharacterImage = !remote && c.CharacterImage,
+                CharacterId = string.IsNullOrEmpty(c.CharacterId) ? null : c.CharacterId,
+                ActorId = string.IsNullOrEmpty(c.ActorId) ? null : c.ActorId,
+                TwinGroup = string.IsNullOrEmpty(c.TwinGroup) ? null : c.TwinGroup,
+                Assignment = string.IsNullOrEmpty(c.Assignment) ? null : CastAssignments.Normalize(c.Assignment)
             }).ToArray(),
             Scenes = doc.Scenes.Distinct().OrderBy(x => x.StartMs).ToArray()
         };
@@ -155,4 +187,13 @@ public static partial class Importer
         return new("smart-xray/1", "Jellyfin " + m.Id, (long)Math.Round(d.Duration * 1000),
             d.Preview ? "X-Ray v1 (Vorschau)" : "X-Ray v1", people, events.ToArray());
     }
+}
+
+public static class CastAssignments
+{
+    public const string Confirmed = "confirmed";
+    public const string Estimated = "estimated";
+    public static bool IsValid(string? value) => value?.Trim().ToLowerInvariant() is Confirmed or Estimated;
+    public static string Normalize(string? value) =>
+        value?.Trim().ToLowerInvariant() == Estimated ? Estimated : Confirmed;
 }

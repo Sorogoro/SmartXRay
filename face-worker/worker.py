@@ -135,7 +135,7 @@ def read_image(info, portrait=False):
         return decode(stream.read(size), portrait)
 
 
-def identify(feature, keys, vectors, threshold, margin):
+def identify(feature, keys, vectors, threshold, margin, twin_groups=(), twin_margin=.15):
     """Top-1 with an absolute score floor and a runner-up margin between actors.
 
     keys is aligned with vectors: several reference images may name the same
@@ -156,8 +156,13 @@ def identify(feature, keys, vectors, threshold, margin):
     key, score = ranked[0]
     if score < threshold:
         return None
-    if len(ranked) > 1 and score - ranked[1][1] < margin:
-        return None
+    if len(ranked) > 1:
+        runner_up = ranked[1][0]
+        required = margin
+        if any(key in group and runner_up in group for group in twin_groups):
+            required = max(required, twin_margin)
+        if score - ranked[1][1] < required:
+            return None
     return key, min(1., score)
 
 
@@ -231,7 +236,7 @@ class Engine:
             self.references.popitem(last=False)
         return vector
 
-    def scan(self, frame, keys, vectors, threshold, margin):
+    def scan(self, frame, keys, vectors, threshold, margin, twin_groups=(), twin_margin=.15):
         image, faces = self.detect(self.frame(frame))
         found = {}
         usable = len(faces) == 0
@@ -241,7 +246,7 @@ class Engine:
             if feature is None:
                 continue
             usable = True
-            result = identify(feature, keys, vectors, threshold, margin)
+            result = identify(feature, keys, vectors, threshold, margin, twin_groups, twin_margin)
             if result is not None:
                 key, score = result
                 found[key] = max(score, found.get(key, 0))
@@ -251,9 +256,15 @@ class Engine:
         check_budget()
         portraits, frames = obj["portraits"], obj["frames"]
         threshold, margin = float(obj["threshold"]), float(obj["margin"])
+        twin_margin = float(obj.get("twinMargin", .15))
+        raw_groups = obj.get("twinGroups", [])
+        if raw_groups is None:
+            raw_groups = []
         if (not isinstance(portraits, list) or len(portraits) > MAX_PORTRAITS
                 or not isinstance(frames, list) or len(frames) > MAX_FRAMES
-                or not 0.40 <= threshold <= 1 or not 0.01 <= margin <= 1):
+                or not 0.40 <= threshold <= 1 or not 0.01 <= margin <= 1
+                or not 0.10 <= twin_margin <= 1 or not isinstance(raw_groups, list)
+                or len(raw_groups) > MAX_ACTORS // 2):
             raise ValueError("invalid request")
         actors = set()
         for p in portraits:
@@ -263,6 +274,18 @@ class Engine:
             actors.add(key)
         if len(actors) > MAX_ACTORS:
             raise ValueError("too many actors")
+        twin_groups = []
+        grouped = set()
+        for group in raw_groups:
+            if (not isinstance(group, list) or not 2 <= len(group) <= MAX_ACTORS
+                    or any(not isinstance(key, str) or key not in actors or key in grouped
+                           for key in group)):
+                raise ValueError("invalid twin group")
+            unique = frozenset(group)
+            if len(unique) != len(group):
+                raise ValueError("invalid twin group")
+            grouped.update(group)
+            twin_groups.append(unique)
         refs = []
         for p in portraits:
             key = p["key"]
@@ -283,7 +306,8 @@ class Engine:
             usable, matches = False, []
             if keys:
                 try:
-                    usable, matches = self.scan(frame, keys, vectors, threshold, margin)
+                    usable, matches = self.scan(frame, keys, vectors, threshold, margin,
+                                                twin_groups, twin_margin)
                 except (KeyError, OSError, TypeError, ValueError, cv.error):
                     pass
             output.append({"atMs": time, "usable": usable, "matches": matches})

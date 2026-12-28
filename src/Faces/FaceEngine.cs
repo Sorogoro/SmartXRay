@@ -34,7 +34,7 @@ public sealed class FaceEngine(string home,string script) : IDisposable
 
     /// <summary>Request rules shared by the transport and its offline tests.</summary>
     public static void ValidateRequest(Portrait[] portraits,FaceFrame[] frames,double threshold,
-        int threads,int mb)
+        int threads,int mb,string[][]? twinGroups=null,double twinMargin=.15)
     {
         // Several reference images may share an actor key, but at most 64 actors
         // and 64 images may enter one analysis. Invalid keys never reach the worker.
@@ -48,6 +48,18 @@ public sealed class FaceEngine(string home,string script) : IDisposable
             actors.Add(portrait.Key!);
         }
         Importer.Check(actors.Count<=MaxActors);
+        Importer.Check(twinMargin is >=.10 and <=1);
+        if (twinGroups is {Length:>0})
+        {
+            Importer.Check(twinGroups.Length<=MaxActors/2);
+            var grouped=new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in twinGroups)
+            {
+                Importer.Check(group is {Length:>=2 and <=MaxActors});
+                foreach (var key in group)
+                    Importer.Check(key != null && actors.Contains(key) && grouped.Add(key));
+            }
+        }
     }
 
     /// <summary>Checks a reply against its request; returns it unchanged on success.</summary>
@@ -103,17 +115,18 @@ public sealed class FaceEngine(string home,string script) : IDisposable
     }
 
     public async Task<FaceReply> AnalyzeAsync(Portrait[] portraits, FaceFrame[] frames,double threshold,
-        int threads,int mb,CancellationToken cancel)
+        int threads,int mb,CancellationToken cancel,string[][]? twinGroups=null,double twinMargin=.15)
     {
         cancel.ThrowIfCancellationRequested();
-        ValidateRequest(portraits,frames,threshold,threads,mb);
+        ValidateRequest(portraits,frames,threshold,threads,mb,twinGroups,twinMargin);
         using var timer=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timer.CancelAfter(TimeSpan.FromSeconds(45));
         try
         {
             if (_process?.HasExited==true || _limits!=(threads,mb)) Dispose();
             var process=_process ?? Start(threads,mb);
-            var input=JsonSerializer.Serialize(new {portraits,frames,threshold,margin=.10},Importer.Json);
+            var input=JsonSerializer.Serialize(new {portraits,frames,threshold,margin=.10,
+                twinGroups=twinGroups ?? [],twinMargin},Importer.Json);
             Importer.Check(input.Length<16*1024*1024);
             var ct=timer.Token;
             using var onTimeout=ct.Register(()=>Stop(process));

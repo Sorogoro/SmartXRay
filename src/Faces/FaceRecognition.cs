@@ -8,6 +8,33 @@ namespace SmartXRay.Faces;
 public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store store,Catalog catalog,
     FaceReferences references,IMediaEncoder encoder,ILogger<FaceRecognition> log)
 {
+    /// <summary>Higher actor margin when both best candidates are documented twins.</summary>
+    public const double TwinMargin = .15;
+    /// <summary>
+    /// Actor-key groups for twin characters. Actors with several distinct credited characters
+    /// are ambiguous and are handled by withholding the role assignment, not by a twin margin.
+    /// </summary>
+    public static string[][] TwinGroupsFor(FaceCandidate[] candidates, ResolvedCredit[] cast)
+    {
+        var byKey = cast.GroupBy(c => c.Credit.Key).ToDictionary(g => g.Key, g => g.First());
+        var ambiguous = CastResolver.AmbiguousRoleKeys(cast);
+        var groups = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var candidate in candidates.DistinctBy(c => c.Key))
+        {
+            if (!byKey.TryGetValue(candidate.Key, out var resolved))
+            {
+                var matches = cast.Where(c => c.ActorName == candidate.Name &&
+                    (c.CharacterName == candidate.Role || c.Credit.Role == candidate.Role)).ToArray();
+                if (matches.Length == 1) resolved = matches[0];
+            }
+            if (resolved?.TwinGroup == null || ambiguous.Contains(resolved.Credit.Key)) continue;
+            if (!groups.TryGetValue(resolved.TwinGroup, out var keys))
+                groups[resolved.TwinGroup] = keys = [];
+            if (!keys.Contains(candidate.Key)) keys.Add(candidate.Key);
+        }
+        return groups.Values.Where(keys => keys.Count >= 2).Select(keys => keys.ToArray()).ToArray();
+    }
+
     private long _lastLiveWindow;
     public bool Ready => engine.Ready;
     public bool Maintenance(bool force = false) => references.Maintenance(force);
@@ -103,6 +130,7 @@ public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store st
         var candidates=await references.CandidatesAsync(target.Media,s,ct);
         var portraits=candidates.SelectMany(c=>c.Portraits).Take(FaceReferenceSources.MaxPortraits).ToArray();
         if (portraits.Length==0) return new([],"{}", Diagnostic("no_references",0,0,0,0));
+        var twinGroups=TwinGroupsFor(candidates,store.EffectiveCast(target.Media));
         long end=Math.Min(w.StartMs+Store.WindowMs,target.Media.DurationMs);
         var tiles=await frames.TilesAsync(target.File,w.StartMs,end,s.FaceRamMb,ct);
         bool video=s.FaceFfmpeg && w.AllowVideo;
@@ -120,7 +148,7 @@ public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store st
         int threads=live ? 1 : s.CpuThreads;
         double cutoff=Math.Max(w.Threshold,s.FaceThreshold);
         // With no tiles this first checks the portraits, before FFmpeg ever opens the movie.
-        var reply=await engine.AnalyzeAsync(portraits,tiles,cutoff,threads,s.FaceRamMb,ct);
+        var reply=await engine.AnalyzeAsync(portraits,tiles,cutoff,threads,s.FaceRamMb,ct,twinGroups,TwinMargin);
         if (reply.ReferenceCount==0)
             return new([],"{}", Diagnostic("no_usable_references",0,portraits.Length,reply.Frames.Length,reply.Frames.Length));
         var observations=reply.Frames.ToList();
@@ -139,7 +167,7 @@ public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store st
                 if (frame!=null && frame.AtMs>=w.StartMs && frame.AtMs<end) samples.Add(frame);
             }
             if (samples.Count<2) return new([],"{}", Diagnostic("no_frames",reply.ReferenceCount,portraits.Length,0,0));
-            reply=await engine.AnalyzeAsync(portraits,samples.ToArray(),cutoff,threads,s.FaceRamMb,ct);
+            reply=await engine.AnalyzeAsync(portraits,samples.ToArray(),cutoff,threads,s.FaceRamMb,ct,twinGroups,TwinMargin);
             observations=reply.Frames.ToList();
             if (reply.ReferenceCount==0)
                 return new([],"{}", Diagnostic("no_usable_references",0,portraits.Length,observations.Count,observations.Count));

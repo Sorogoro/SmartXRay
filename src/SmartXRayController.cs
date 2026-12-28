@@ -115,12 +115,20 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
         if (entry == null) return NotFound();
         if (entry.CharacterImageId == "local")
         {
-            var image = new FileInfo(Path.Combine(paths.DataPath,"smart-xray","characters",target.Media.Id,key + ".jpg"));
-            if (!image.Exists || image.LinkTarget != null || image.Length is < 4 or > 2097152) return NotFound();
-            var bytes = System.IO.File.ReadAllBytes(image.FullName);
-            if (bytes[0] != 255 || bytes[1] != 216) return NotFound();
-            Response.Headers["X-Content-Type-Options"] = "nosniff";
-            return File(bytes,"image/jpeg");
+            // A character image may be shared by several credited roles. The legacy path is
+            // keyed by role key; the additive path is keyed by the validated character ID.
+            var ids = new[] { key, entry.CharacterId }.Where(id => Importer.KeyPattern().IsMatch(id ?? ""))
+                .Distinct(StringComparer.Ordinal);
+            foreach (var id in ids)
+            {
+                var image = new FileInfo(Path.Combine(paths.DataPath,"smart-xray","characters",target.Media.Id,id + ".jpg"));
+                if (!image.Exists || image.LinkTarget != null || image.Length is < 4 or > 2097152) continue;
+                var bytes = System.IO.File.ReadAllBytes(image.FullName);
+                if (bytes[0] != 255 || bytes[1] != 216) continue;
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return File(bytes,"image/jpeg");
+            }
+            return NotFound();
         }
         if (entry.CharacterImageId == "tmdb" && view.TmdbExtra(key) is { } extra && extra.Profile != null)
         {
@@ -163,6 +171,49 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
         try { store.Change(target.Media,change); }
         catch (InvalidDataException) { return BadRequest(); }
         return NoContent();
+    }
+
+    /// <summary>Credited roles and manual character/performer corrections for the editor.</summary>
+    [HttpGet("Items/{itemId:guid}/Cast"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult GetCast(Guid itemId)
+    {
+        if (catalog.ForUser(User,itemId,false) is not { } target) return NotFound();
+        var view = store.Read(target.Media);
+        return Reply(new
+        {
+            itemId = target.Media.Id,
+            entries = view.Lookup(target.Media, null, null, 1).Entries,
+            edits = store.CastEdits(target.Media.Id)
+        });
+    }
+
+    /// <summary>
+    /// Stores one complete manual correction. A costume/mask mapping without explicit
+    /// assignment="confirmed" is shown as an estimate; this route never inspects faces or video.
+    /// </summary>
+    [HttpPost("Items/{itemId:guid}/Cast"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult Cast(Guid itemId, [FromBody] CastEdit edit)
+    {
+        if (edit == null || catalog.ForUser(User,itemId,false) is not { } target) return NotFound();
+        try
+        {
+            if (!Importer.KeyPattern().IsMatch(edit.Key ?? "") || !store.Read(target.Media).Contains(edit.Key!))
+                return BadRequest("Rolle unbekannt. Zuerst Besetzung importieren oder die Fassung prüfen.");
+            store.SaveCastEdit(target.Media, edit);
+        }
+        catch (InvalidDataException)
+        {
+            return BadRequest("Rollen-ID, Charaktername, Alias, Zuordnung oder Sicherheitskennzeichen ungültig.");
+        }
+        return NoContent();
+    }
+
+    [HttpDelete("Items/{itemId:guid}/Cast/{key}"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult DeleteCast(Guid itemId, string key)
+    {
+        if (!Importer.KeyPattern().IsMatch(key) || catalog.ForUser(User,itemId,false) is not { } target)
+            return NotFound();
+        return store.RemoveCastEdit(target.Media, key) ? NoContent() : NotFound();
     }
 
     [HttpGet("Admin"), Authorize(Policy = Policies.RequiresElevation)]

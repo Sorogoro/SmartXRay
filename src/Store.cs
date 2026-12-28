@@ -52,6 +52,7 @@ public sealed partial class Store : IDisposable
         InitTmdb();
         InitFaceReferences();
         InitFaceFetches();
+        InitCastEdits();
     }
 
     private SqliteCommand Command(string sql, params object?[] values)
@@ -126,7 +127,12 @@ public sealed partial class Store : IDisposable
                 var roles = doc.People.ToDictionary(p=>p.Key);
                 foreach (var p in old.People)
                     if (!roles.TryGetValue(p.Key,out var next) || next.Name != p.Name || next.Role != p.Role)
+                    {
                         Exec("DELETE FROM voices WHERE id=@p0 AND role=@p1",m.Id,p.Key);
+                        // A manual character/performer correction belongs to the old credited role.
+                        // Reusing the numeric or textual key for another role must not revive it.
+                        Exec("DELETE FROM cast_edits WHERE id=@p0 AND key=@p1",m.Id,p.Key);
+                    }
             }
             stamp ??= Scalar("SELECT sourceStamp FROM jobs WHERE id=@p0 AND reference IS NOT NULL", m.Id);
             Exec("""
@@ -188,7 +194,8 @@ public sealed partial class Store : IDisposable
             using (var r = c.ExecuteReader())
                 while (r.Read()) changes.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
             var tmdb = TmdbCreditsLocked(m.TmdbKey);
-            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null, tmdb, extraKeys);
+            var edits = CastEditsLocked(m.Id);
+            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null, tmdb, extraKeys, edits);
             _views.Set(Key(m), view, new MemoryCacheEntryOptions { Size = view.Weight, SlidingExpiration = TimeSpan.FromMinutes(15) });
             return view;
         }

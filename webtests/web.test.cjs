@@ -61,10 +61,10 @@ function setup(t, html) {
     return { window, api, calls, document: window.document };
 }
 
-function player(t, { pointerEvents = false } = {}) {
+function player(t, { pointerEvents = false, extra = '' } = {}) {
     // Optionally exercise a local upstream checkout instead of the tiny mock controls.
     const controls = process.env.JELLYFIN_VIDEO_HTML ? readFileSync(process.env.JELLYFIN_VIDEO_HTML, 'utf8') :
-        '<div id="videoOsdPage"><button class="btnUserRating"></button><button class="btnVideoOsdSettings"></button></div>';
+        '<div id="videoOsdPage"><button class="btnUserRating"></button><button class="btnVideoOsdSettings"></button>' + extra + '</div>';
     const ctx = setup(t, controls + '<div class="videoPlayerContainer"><video></video></div>');
     const { window, document, api } = ctx;
     document.querySelector('.btnUserRating').dataset.id = item;
@@ -654,6 +654,61 @@ test('Admin selection, voice correction, revert and import preserve raw numeric 
     await flush();
     assert.equal(calls[3].data, json);
     assert.equal(calls[3].url, '/media/SmartXRay/Items/' + item + '/Import');
+});
+
+test('Admin character assignment edits are prefilled, saved as a complete override and can be removed', async t => {
+    const { el, window, api, calls } = await admin(t);
+    api.getItems = async () => ({ Items: [{ Type: 'Movie', Name: 'Film', Id: item }] });
+    const entry = {
+        key: 'hero-a', name: 'Demo Darsteller', role: 'Spider-Man', characterId: 'hero',
+        characterName: 'Spider-Man', characterAliases: ['Peter Parker'],
+        masked: true, assignmentCertainty: 'estimated', actorId: 'demo-a', twinGroup: 'martin-twins',
+        characterImageId: 'local', imageId: null
+    };
+    api.getJSON = async url => url.endsWith('/Admin') ? api.result : { itemId: item, entries: [entry] };
+    api.ajax = async options => { calls.push(options); return { status: 204 }; };
+    const submit = name => el(name).dispatchEvent(new window.Event('submit', { cancelable: true }));
+    el('search').elements.query.value = 'Film';
+    submit('search');
+    await flush();
+
+    const cast = el('cast').elements;
+    assert.equal(cast.key.value, 'hero-a');
+    assert.equal(el('cast-fields').disabled, false);
+    assert.equal(cast.characterId.value, 'hero');
+    assert.equal(cast.characterName.value, 'Spider-Man');
+    assert.equal(cast.aliases.value, 'Peter Parker');
+    assert.equal(cast.actorId.value, 'demo-a');
+    assert.equal(cast.twinGroup.value, 'martin-twins');
+    assert.equal(cast.masked.value, 'true');
+    assert.equal(cast.assignment.value, 'estimated');
+    assert.equal(cast.characterImage.value, 'true');
+    assert.match(el('cast-current').textContent, /maskiert\/kostümiert/);
+    assert.match(el('cast-current').textContent, /Zuordnung geschätzt/);
+
+    cast.characterName.value = 'Nachtfalter';
+    cast.aliases.value = 'Nachtfalter, Elias Vance';
+    cast.masked.value = 'true';
+    cast.assignment.value = 'confirmed';
+    cast.actorName.value = 'Demo Maskierter';
+    submit('cast');
+    await flush();
+    const saved = calls.find(call => call && typeof call === 'object'
+        && call.url.endsWith('/Items/' + item + '/Cast') && call.type === 'POST');
+    assert.ok(saved, 'the manual override is posted');
+    assert.deepEqual(JSON.parse(saved.data), {
+        key: 'hero-a', actorId: 'demo-a', actorName: 'Demo Maskierter', characterId: 'hero',
+        characterName: 'Nachtfalter', aliases: ['Nachtfalter', 'Elias Vance'], masked: true,
+        twinGroup: 'martin-twins', assignment: 'confirmed', characterImage: true
+    });
+    assert.equal(el('cast-result').textContent, 'Zuordnung gespeichert.');
+
+    window.confirm = () => true;
+    el('cast-reset').click();
+    await flush();
+    const removed = calls.find(call => call && typeof call === 'object' && call.type === 'DELETE');
+    assert.equal(removed.url, '/media/SmartXRay/Items/' + item + '/Cast/hero-a');
+    assert.equal(el('cast-result').textContent, 'Überschreibung entfernt.');
 });
 
 test('Version selection is explicit and a queued sync is distinct from an installed timeline', async t => {
@@ -1401,4 +1456,560 @@ test('Quellen und Lizenzen stay visible with an embedded TMDB logo, exact notice
     assert.equal(about.querySelectorAll('[onerror],[onclick],[onload]').length, 0);
     assert.equal(about.querySelectorAll('script,iframe').length, 0);
     assert.doesNotMatch(about.textContent, /api[_-]?key|token|secret/i, 'no credentials are shown in the attribution');
+});
+
+// ---------------------------------------------------------------------------------------------
+// "In dieser Szene": native OSD trigger, player sheet, horizontal actor cards and host adapter.
+// ---------------------------------------------------------------------------------------------
+function scenePayload(overrides = {}) {
+    return { itemId: item, inScene: true, startMs: 0, endMs: 5000, language: 'de', tmdb: false, ...overrides };
+}
+
+function openScene(document) {
+    const trigger = document.querySelector('.sxr-scene-toggle');
+    trigger.click();
+    return trigger;
+}
+
+function sceneCards(document) {
+    return [...document.querySelectorAll('#sxr-tabpanel-scene .sxr-card')];
+}
+
+function voice(name, language, source, original) {
+    return { name, language, source, original };
+}
+
+test('The scene trigger opens a player sheet with an ARIA tablist and leaves player controls and the X-Ray panel intact', async t => {
+    const { document, calls, api } = player(t);
+    const trigger = document.querySelector('.sxr-scene-toggle');
+    const sheet = document.getElementById('sxr-sheet');
+    assert.ok(trigger, 'the native OSD trigger exists');
+    assert.equal(trigger.getAttribute('aria-label'), 'In dieser Szene');
+    assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(trigger.getAttribute('aria-controls'), 'sxr-sheet');
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(trigger.parentElement, document.querySelector('.btnVideoOsdSettings').parentElement, 'the trigger sits in the OSD toolbar next to the settings gear');
+    assert.equal(document.querySelector('#sxr-panel').hidden, true, 'the hover/pin panel starts closed');
+    assert.equal(document.querySelectorAll('.sxr-toggle').length, 1);
+    assert.equal(sheet.hidden, true);
+    assert.deepEqual(calls, [], 'neither view requests data while it is closed');
+    api.result = scenePayload({ entries: [{ name: 'Anna', role: 'Ada' }] });
+    trigger.click();
+    await flush();
+    assert.equal(sheet.hidden, false);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    assert.equal(sheet.parentElement, document.getElementById('videoOsdPage'), 'the sheet is an overlay inside the existing player page');
+    assert.equal(sheet.getAttribute('role'), 'dialog');
+    assert.equal(sheet.getAttribute('aria-modal'), 'false');
+    assert.equal(sheet.getAttribute('aria-labelledby'), 'sxr-sheet-title');
+    const tablist = sheet.querySelector('[role="tablist"]');
+    assert.ok(tablist);
+    assert.equal(tablist.getAttribute('aria-orientation'), 'horizontal');
+    const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+    assert.deepEqual(tabs.map(tab => tab.textContent), ['In dieser Szene', 'X-Ray']);
+    const [sceneTab, xrayTab] = tabs;
+    assert.equal(sceneTab.id, 'sxr-tab-scene');
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'true');
+    assert.equal(sceneTab.tabIndex, 0);
+    assert.equal(sceneTab.getAttribute('aria-controls'), 'sxr-tabpanel-scene');
+    const cardsPanel = document.getElementById(sceneTab.getAttribute('aria-controls'));
+    assert.equal(cardsPanel.getAttribute('role'), 'tabpanel');
+    assert.equal(cardsPanel.getAttribute('aria-labelledby'), sceneTab.id);
+    assert.equal(cardsPanel.hidden, false);
+    assert.equal(xrayTab.id, 'sxr-tab-xray');
+    assert.equal(xrayTab.getAttribute('aria-selected'), 'false');
+    assert.equal(xrayTab.tabIndex, -1);
+    assert.equal(xrayTab.getAttribute('aria-controls'), 'sxr-tabpanel-xray');
+    const listPanel = document.getElementById(xrayTab.getAttribute('aria-controls'));
+    assert.equal(listPanel.getAttribute('role'), 'tabpanel');
+    assert.equal(listPanel.hidden, true);
+    assert.equal(document.activeElement, sceneTab, 'opening the sheet focuses its active tab');
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
+    assert.match(cardsPanel.textContent, /Anna/);
+    assert.equal(document.querySelectorAll('.btnVideoOsdSettings').length, 1, 'existing OSD controls are not replaced');
+    assert.equal(document.querySelectorAll('.btnUserRating').length, 1);
+    assert.equal(document.querySelector('#sxr-panel').hidden, true, 'the sheet does not open the classic panel');
+});
+
+test('Scene cards show actor, role, original voice and the dub matching the active audio track with language badges', async t => {
+    const { window, document, video, calls, api } = player(t);
+    Object.defineProperty(video, 'audioTracks', { value: [{ enabled: true, language: 'de-DE' }], configurable: true });
+    const originals = [voice('Ena Hoshi', 'ja', 'Originalabspann', true), voice('Ava Synthetic', 'en', 'Originalcast EN', true)];
+    api.result = scenePayload({
+        entries: [
+            { name: 'Ena Hoshi', role: 'Mira', characterName: 'Mira', actorId: 'actor-1', characterId: 'char-1',
+                assignmentCertainty: 'confirmed', originalVoices: originals,
+                dubVoices: [voice('Lea Winter', 'de', 'DE-Abspann', false), voice('Nora Beispiel', 'de', 'DE-Abspann 2', false),
+                    voice('Eve Winter', 'en', 'EN-Abspann', false)] },
+            { name: 'Kai Sato', role: 'Pilot', actorId: 'actor-2', characterId: 'char-2', originalVoices: originals,
+                dubVoices: [voice('Eve Winter', 'en', 'EN-Abspann', false)] }
+        ]
+    });
+    openScene(document);
+    await flush();
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0&language=de-DE');
+    let cards = sceneCards(document);
+    assert.equal(cards.length, 2);
+    const first = cards[0];
+    assert.equal(first.querySelector('.sxr-card-name').textContent, 'Ena Hoshi');
+    assert.equal(first.querySelector('.sxr-card-role').textContent, 'Mira');
+    assert.equal(first.querySelectorAll('.sxr-card-voice').length, 4, 'two original speakers and two dubs for the active track');
+    const originalsShown = [...first.querySelectorAll('.sxr-card-original')];
+    assert.deepEqual(originalsShown.map(line => line.querySelector('.sxr-voice-name').textContent), ['Ena Hoshi', 'Ava Synthetic'],
+        'all documented original voices are shown regardless of the active track');
+    for (const line of originalsShown) assert.match(line.querySelector('.sxr-voice-label').textContent, /Originalstimme/);
+    assert.equal(originalsShown[0].querySelector('.sxr-badge-lang').textContent, 'JA', 'the original voice language is badged');
+    assert.equal(originalsShown[1].querySelector('.sxr-badge-lang').textContent, 'EN');
+    const dubsShown = [...first.querySelectorAll('.sxr-card-dub')];
+    assert.deepEqual(dubsShown.map(line => line.querySelector('.sxr-voice-name').textContent), ['Lea Winter', 'Nora Beispiel'],
+        'all dub speakers of the active language are shown');
+    for (const line of dubsShown) {
+        assert.match(line.querySelector('.sxr-voice-label').textContent, /Synchronstimme/);
+        assert.equal(line.querySelector('.sxr-badge-lang').textContent, 'DE', 'the active audio track is badged');
+    }
+    assert.doesNotMatch(first.querySelector('.sxr-card-summary').textContent, /Eve Winter/, 'a dub for another language is not presented as the active dub');
+    assert.equal(cards[1].querySelector('.sxr-card-dub'), null, 'no dub is shown when the active track has no matching voice');
+    assert.equal(cards[1].querySelectorAll('.sxr-card-original').length, 2, 'original voices do not depend on the active track');
+    assert.match(cards[1].querySelector('.sxr-card-original').textContent, /Ena Hoshi/);
+    // Switching the audio track reloads the card voices for the new language.
+    Object.defineProperty(video, 'audioTracks', { value: [{ enabled: true, language: 'it' }], configurable: true });
+    api.result = scenePayload({
+        language: 'it',
+        entries: [{ name: 'Ena Hoshi', role: 'Mira', originalVoices: originals,
+            dubVoices: [voice('Lia Neve', 'it', 'IT-Abspann', false)] }]
+    });
+    video.dispatchEvent(new window.Event('loadedmetadata'));
+    await flush();
+    assert.match(calls.at(-1), /[?&]language=it$/);
+    cards = sceneCards(document);
+    assert.equal(cards.length, 1);
+    const itDub = cards[0].querySelector('.sxr-card-dub');
+    assert.ok(itDub);
+    assert.equal(itDub.querySelector('.sxr-badge-lang').textContent, 'IT');
+    assert.match(itDub.textContent, /Lia Neve/);
+    assert.doesNotMatch(document.getElementById('sxr-tabpanel-scene').textContent, /Lea Winter/);
+    assert.equal(document.querySelectorAll('#sxr-tabpanel-scene .sxr-card-original').length, 2, 'original voices stay visible on the new track');
+    assert.match(document.querySelector('#sxr-tabpanel-scene .sxr-card-original').textContent, /Ena Hoshi/);
+});
+
+test('Scene cards keep every assignment separate, mark twins, masks and estimates, and use the portrait routes', async t => {
+    const { window, document, calls, api } = player(t);
+    window.URL.createObjectURL = () => 'blob:scene';
+    api.result = scenePayload({
+        estimated: true,
+        entries: [
+            { name: 'Anna', role: 'Ada', characterName: 'Ada Lovelace', characterAliases: ['Lady Ada', 'Countess'],
+                actorId: 'actor-a', characterId: 'char-ada-1', key: 'ada1', characterImageId: 'local',
+                assignmentCertainty: 'confirmed', twinGroup: null },
+            { name: 'Anna', role: 'Ada Zwei', characterName: 'Ada Zwei', actorId: 'actor-a', characterId: 'char-ada-2',
+                key: 'ada2', assignmentCertainty: 'estimated', masked: true, twinGroup: 'twins-1', imageId: item },
+            { name: 'Bea', role: 'Ada', characterName: 'Ada Lovelace', actorId: 'actor-b', characterId: 'char-ada-1',
+                key: 'ada3', assignmentCertainty: 'confirmed', twinGroup: 'twins-1' }
+        ]
+    });
+    openScene(document);
+    await flush();
+    await flush();
+    const cards = sceneCards(document);
+    assert.equal(cards.length, 3, 'same actor, same role and twins are never merged');
+    assert.deepEqual(cards.map(card => card.dataset.actorId), ['actor-a', 'actor-a', 'actor-b']);
+    assert.deepEqual(cards.map(card => card.dataset.characterId), ['char-ada-1', 'char-ada-2', 'char-ada-1']);
+    assert.deepEqual(cards.map(card => card.dataset.twinGroup), [undefined, 'twins-1', 'twins-1']);
+    const first = cards[0];
+    assert.equal(first.querySelector('.sxr-card-name').textContent, 'Anna');
+    assert.equal(first.querySelector('.sxr-card-role').textContent, 'Ada');
+    assert.match(first.querySelector('.sxr-card-character').textContent, /Ada Lovelace/);
+    assert.match(cards[1].querySelector('.sxr-card-role').textContent, /Ada Zwei/);
+    assert.equal(cards[2].querySelector('.sxr-card-name').textContent, 'Bea');
+    // local character image through the authenticated route
+    const characterCall = calls.find(call => call && call.url === '/media/SmartXRay/Items/' + item + '/Characters/ada1/Image');
+    assert.ok(characterCall, 'characterImageId=local loads the authenticated character route');
+    assert.equal(characterCall.type, 'GET');
+    assert.equal(first.querySelector('.sxr-card-face img').src, 'blob:scene');
+    // Jellyfin person image through getImageUrl
+    assert.equal(cards[1].querySelector('.sxr-card-face img').src, 'https://jellyfin.invalid/media/Items/' + item + '/Images/Primary');
+    // no picture: initials remain, the face is decorative
+    assert.equal(cards[2].querySelector('.sxr-card-face img'), null);
+    assert.equal(cards[2].querySelector('.sxr-card-face').textContent, 'B');
+    for (const card of cards) assert.equal(card.querySelector('.sxr-card-face').getAttribute('aria-hidden'), 'true');
+    // masked / estimated / twin markers are visible on the affected cards only
+    assert.equal(cards[0].querySelector('.sxr-badge-mask'), null);
+    assert.equal(cards[1].querySelector('.sxr-badge-mask').textContent, 'Maskiert');
+    assert.equal(cards[0].querySelector('.sxr-badge-estimate'), null);
+    assert.equal(cards[1].querySelector('.sxr-badge-estimate').textContent, 'Zuordnung geschätzt');
+    assert.equal(cards[2].querySelector('.sxr-badge-estimate'), null);
+    assert.equal(cards[0].querySelector('.sxr-badge-twin'), null);
+    assert.equal(cards[1].querySelector('.sxr-badge-twin').textContent, 'Zwilling');
+    assert.equal(cards[2].querySelector('.sxr-badge-twin').textContent, 'Zwilling');
+});
+
+test('Cards toggle a detail with sources and alternate names by click and Enter/Space, without injecting markup', async t => {
+    const { window, document, api } = player(t);
+    api.result = scenePayload({
+        entries: [{
+            name: 'Anna <b>Bold</b>', role: 'Ada', characterName: 'Ada Lovelace',
+            characterAliases: ['Lady <i>Ada</i>', 'Countess'], actorId: 'actor-a', characterId: 'char-ada',
+            originalVoices: [voice('Ena', 'ja', 'Originalabspann', true)],
+            dubVoices: [voice('Lea', 'de', 'DE-Abspann', false), voice('Eve', 'en', 'EN-Abspann', false)],
+            source: 'Archiv', confidence: 0.96, assignmentCertainty: 'confirmed'
+        }]
+    });
+    openScene(document);
+    await flush();
+    const card = document.querySelector('#sxr-tabpanel-scene .sxr-card');
+    const detail = card.querySelector('.sxr-card-detail');
+    assert.equal(card.getAttribute('role'), 'button');
+    assert.equal(card.tabIndex, 0, 'every card is keyboard focusable');
+    assert.equal(card.getAttribute('aria-expanded'), 'false');
+    assert.equal(detail.hidden, true);
+    assert.equal(card.getAttribute('aria-controls'), detail.id);
+    assert.equal(card.querySelector('.sxr-card-name').textContent, 'Anna <b>Bold</b>', 'markup in the actor name stays literal text');
+    assert.equal(card.querySelector('.sxr-card-summary b'), null);
+    // mouse click / tap toggles the detail; no information is hover-only
+    card.click();
+    assert.equal(detail.hidden, false);
+    assert.equal(card.getAttribute('aria-expanded'), 'true');
+    assert.match(detail.textContent, /Alternativnamen: Lady <i>Ada<\/i>, Countess/);
+    assert.equal(detail.querySelector('i'), null, 'aliases are rendered as text, not markup');
+    assert.doesNotMatch(card.querySelector('.sxr-card-summary').textContent, /Alternativnamen/, 'alternate names live in the toggled detail');
+    assert.match(detail.textContent, /Originalstimme: Ena \(JA\) – Originalabspann/);
+    assert.match(detail.textContent, /Synchronstimme: Lea \(DE\) – DE-Abspann/);
+    assert.match(detail.textContent, /Synchronstimme: Eve \(EN\) – EN-Abspann/, 'other dub languages remain available in the detail');
+    assert.match(detail.textContent, /Quelle: Archiv · 96 %/);
+    card.click();
+    assert.equal(detail.hidden, true);
+    // Enter and Space operate the same toggle
+    card.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    assert.equal(detail.hidden, false);
+    assert.equal(card.getAttribute('aria-expanded'), 'true');
+    card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    assert.equal(detail.hidden, true);
+    assert.equal(card.getAttribute('aria-expanded'), 'false');
+    // a touch tap operates the card, not the hover panel
+    document.body.dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+    card.click();
+    assert.equal(detail.hidden, false);
+    assert.equal(document.getElementById('sxr-panel').hidden, true, 'tapping a card never opens the hover panel');
+});
+
+test('The scene tablist supports ArrowLeft, ArrowRight, Home and End with roving tabindex and switches the X-Ray tabpanel', async t => {
+    const { window, document, calls, api } = player(t);
+    api.result = scenePayload({ entries: [{ name: 'Anna', role: 'Ada' }] });
+    openScene(document);
+    await flush();
+    const sceneTab = document.getElementById('sxr-tab-scene');
+    const xrayTab = document.getElementById('sxr-tab-xray');
+    const cardsPanel = document.getElementById('sxr-tabpanel-scene');
+    const listPanel = document.getElementById('sxr-tabpanel-xray');
+    assert.equal(document.activeElement, sceneTab);
+    const press = (target, key) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press(sceneTab, 'ArrowRight');
+    assert.equal(document.activeElement, xrayTab);
+    assert.equal(xrayTab.getAttribute('aria-selected'), 'true');
+    assert.equal(xrayTab.tabIndex, 0);
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'false');
+    assert.equal(sceneTab.tabIndex, -1);
+    assert.equal(listPanel.hidden, false);
+    assert.equal(cardsPanel.hidden, true);
+    assert.match(listPanel.textContent, /Anna/);
+    assert.equal(listPanel.querySelectorAll('li').length, 1, 'the X-Ray tab is the classic list view');
+    press(xrayTab, 'ArrowRight');
+    assert.equal(document.activeElement, sceneTab, 'ArrowRight wraps to the first tab');
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'true');
+    assert.equal(cardsPanel.hidden, false);
+    assert.equal(listPanel.hidden, true);
+    press(sceneTab, 'End');
+    assert.equal(document.activeElement, xrayTab);
+    assert.equal(xrayTab.getAttribute('aria-selected'), 'true');
+    press(xrayTab, 'Home');
+    assert.equal(document.activeElement, sceneTab);
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'true');
+    press(sceneTab, 'ArrowLeft');
+    assert.equal(document.activeElement, xrayTab, 'ArrowLeft wraps to the last tab');
+    assert.equal(xrayTab.getAttribute('aria-selected'), 'true');
+    assert.equal(calls.length, 1, 'switching tabs does not request the cast again');
+    // The selected tab stays reachable with a single tab stop.
+    assert.equal([sceneTab, xrayTab].filter(tab => tab.tabIndex === 0).length, 1);
+});
+
+test('The scene view reloads on a time jump and discards a late response for an outdated position', async t => {
+    const { window, document, video, calls, api } = player(t);
+    api.result = scenePayload({ entries: [{ name: 'Erste', role: 'A' }] });
+    openScene(document);
+    await flush();
+    const cardsPanel = document.getElementById('sxr-tabpanel-scene');
+    assert.match(cardsPanel.textContent, /Erste/);
+    api.result = scenePayload({ startMs: 5000, endMs: 9000, entries: [{ name: 'Zweite', role: 'B' }] });
+    video.currentTime = 6;
+    video.dispatchEvent(new window.Event('seeked'));
+    await flush();
+    assert.equal(calls.at(-1), '/media/SmartXRay/Items/' + item + '?positionMs=6000');
+    assert.match(cardsPanel.textContent, /Zweite/);
+    assert.doesNotMatch(cardsPanel.textContent, /Erste/);
+    // Hold the response for the jump to 10 s, jump again to 18 s, then release the stale payload.
+    const passthrough = api.getJSON;
+    let release;
+    let pending = true;
+    api.getJSON = url => {
+        calls.push(url);
+        if (pending) {
+            pending = false;
+            return new Promise(done => { release = done; });
+        }
+        return passthrough(url);
+    };
+    api.result = scenePayload({ startMs: 16000, endMs: 20000, entries: [{ name: 'Neu', role: 'D' }] });
+    video.currentTime = 10;
+    video.dispatchEvent(new window.Event('seeked'));
+    await flush();
+    assert.equal(calls.at(-1), '/media/SmartXRay/Items/' + item + '?positionMs=10000');
+    video.currentTime = 18;
+    video.dispatchEvent(new window.Event('seeked'));
+    release(scenePayload({ startMs: 9000, endMs: 16000, entries: [{ name: 'Veraltet', role: 'C' }] }));
+    await flush();
+    assert.doesNotMatch(cardsPanel.textContent, /Veraltet/, 'a response for the abandoned position is not shown');
+    await sleep(300);
+    await flush();
+    assert.equal(calls.at(-1), '/media/SmartXRay/Items/' + item + '?positionMs=18000');
+    assert.match(cardsPanel.textContent, /Neu/);
+    assert.doesNotMatch(cardsPanel.textContent, /Veraltet/);
+});
+
+test('Escape closes the scene sheet, returns focus to the OSD trigger and leaves the hover/pin X-Ray panel functional', async t => {
+    const { window, document, video, calls, api } = player(t);
+    api.result = scenePayload({ entries: [{ name: 'Anna', role: 'Ada' }] });
+    const trigger = openScene(document);
+    await flush();
+    const sheet = document.getElementById('sxr-sheet');
+    const panel = document.getElementById('sxr-panel');
+    assert.equal(sheet.hidden, false);
+    assert.equal(panel.hidden, true);
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal(sheet.hidden, true);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(document.activeElement, trigger, 'Escape hands focus back to the trigger');
+    const afterClose = calls.length;
+    await sleep(350);
+    assert.equal(calls.length, afterClose, 'a closed sheet stops updating');
+    // The classic hover panel still opens on pointer movement and stays independent.
+    hover(window, video);
+    await flush();
+    assert.equal(panel.hidden, false);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false', 'hovering opens only the X-Ray panel');
+    assert.match(panel.textContent, /Anna/);
+    // Reopening the sheet starts on "In dieser Szene"; its close button also restores focus.
+    trigger.click();
+    await flush();
+    assert.equal(sheet.hidden, false);
+    assert.equal(document.getElementById('sxr-tab-scene').getAttribute('aria-selected'), 'true');
+    assert.equal(panel.hidden, false, 'opening the sheet does not destroy the already open classic panel');
+    sheet.querySelector('.sxr-sheet-close').click();
+    assert.equal(sheet.hidden, true);
+    assert.equal(document.activeElement, trigger);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(panel.hidden, false, 'closing the sheet leaves the classic panel untouched');
+    assert.match(panel.textContent, /Anna/);
+});
+
+test('An open scene sheet follows a rebuilt player and loads the new title', async t => {
+    const { window, document, api, calls } = player(t);
+    api.result = scenePayload({ entries: [{ name: 'Alt', role: 'A' }] });
+    const trigger = openScene(document);
+    await flush();
+    assert.match(document.getElementById('sxr-tabpanel-scene').textContent, /Alt/);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    const next = rebuildPlayer(window, document, other);
+    api.result = scenePayload({ itemId: other, entries: [{ name: 'Neu', role: 'B' }] });
+    next.video.dispatchEvent(new window.Event('loadedmetadata'));
+    await flush();
+    await flush();
+    const sheet = document.getElementById('sxr-sheet');
+    assert.equal(sheet.hidden, false, 'the explicitly opened sheet survives the rebuild');
+    assert.equal(sheet.parentElement, next.page);
+    const newTrigger = document.querySelector('.sxr-scene-toggle');
+    assert.equal(newTrigger.parentElement, toggleHost(next.page));
+    assert.equal(newTrigger.getAttribute('aria-expanded'), 'true');
+    assert.match(calls.at(-1), new RegExp('/media/SmartXRay/Items/' + other + '\\?positionMs=0$'));
+    assert.match(document.getElementById('sxr-tabpanel-scene').textContent, /Neu/);
+    assert.doesNotMatch(document.getElementById('sxr-tabpanel-scene').textContent, /Alt/);
+});
+
+test('A host tablist inside the player receives a real scene tab and tabpanel, and switching respects the host tabs', async t => {
+    const tabsHtml = '<div role="tablist" class="host-tabs">' +
+        '<button role="tab" id="host-info" aria-controls="host-info-panel" aria-selected="true" tabindex="0">Info</button>' +
+        '<button role="tab" id="host-chapters" aria-controls="host-chapters-panel" aria-selected="false" tabindex="-1">Chapters</button>' +
+        '<button role="tab" id="host-queue" aria-controls="host-queue-panel" aria-selected="false" tabindex="-1">Queue</button>' +
+        '</div>' +
+        '<div id="host-info-panel" role="tabpanel">Info-Inhalt</div>' +
+        '<div id="host-chapters-panel" role="tabpanel" hidden>Kapitel-Inhalt</div>' +
+        '<div id="host-queue-panel" role="tabpanel" hidden>Warteschlangen-Inhalt</div>';
+    const { window, document, api, calls } = player(t, { extra: tabsHtml });
+    api.result = scenePayload({ entries: [{ name: 'Anna', role: 'Ada' }] });
+    const trigger = document.querySelector('.sxr-scene-toggle');
+    const hostTabs = document.querySelector('.host-tabs');
+    const sceneTab = document.getElementById('sxr-host-tab');
+    const hostPanel = document.getElementById('sxr-host-panel');
+    assert.ok(sceneTab, 'a real role=tab is added to the host tablist');
+    assert.equal(trigger.hidden, true, 'no duplicate OSD trigger when the host tablist works');
+    assert.equal(sceneTab.getAttribute('role'), 'tab');
+    assert.equal(sceneTab.textContent, 'In dieser Szene');
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'false');
+    assert.equal(sceneTab.tabIndex, -1);
+    assert.equal(sceneTab.getAttribute('aria-controls'), 'sxr-host-panel');
+    assert.equal(hostPanel.getAttribute('role'), 'tabpanel');
+    assert.equal(hostPanel.getAttribute('aria-labelledby'), 'sxr-host-tab');
+    assert.equal(hostPanel.hidden, true);
+    assert.equal(document.getElementById('sxr-sheet').hidden, true);
+    assert.deepEqual(calls, [], 'the tab is not loaded before it is selected');
+    assert.equal(hostTabs.querySelectorAll('[role="tab"]').length, 4, 'existing tabs are kept');
+    assert.equal(document.getElementById('host-info').getAttribute('aria-selected'), 'true', 'the host keeps its own selection');
+    assert.equal(document.getElementById('host-info-panel').hidden, false);
+    // A minimal host tab implementation whose handlers sit on the buttons themselves. Like an
+    // existing player skin, they run before the adapter's delegated tablist listener.
+    const applyHostTab = tab => {
+        if (!tab || tab.id === 'sxr-host-tab') return;
+        for (const other of hostTabs.querySelectorAll('[role="tab"]')) {
+            const selected = other === tab;
+            other.setAttribute('aria-selected', String(selected));
+            other.tabIndex = selected ? 0 : -1;
+            const controlled = other.getAttribute('aria-controls');
+            const target = controlled ? document.getElementById(controlled) : null;
+            if (target) target.hidden = !selected;
+        }
+    };
+    for (const id of ['host-info', 'host-chapters', 'host-queue']) {
+        document.getElementById(id).addEventListener('click', event => applyHostTab(event.currentTarget));
+    }
+    sceneTab.click();
+    await flush();
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'true');
+    assert.equal(sceneTab.tabIndex, 0);
+    assert.equal(hostPanel.hidden, false);
+    assert.equal(document.getElementById('host-info').getAttribute('aria-selected'), 'false');
+    assert.equal(document.getElementById('host-info').tabIndex, -1);
+    assert.equal(document.getElementById('host-info-panel').hidden, true);
+    assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
+    assert.match(hostPanel.textContent, /Anna/);
+    assert.equal(hostPanel.querySelectorAll('.sxr-card').length, 1);
+    // Clicking a host tab deactivates the scene tab and lets the host again own its panels.
+    document.getElementById('host-chapters').click();
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'false');
+    assert.equal(sceneTab.tabIndex, -1);
+    assert.equal(hostPanel.hidden, true);
+    assert.equal(document.getElementById('host-info').getAttribute('aria-selected'), 'false');
+    assert.equal(document.getElementById('host-chapters').getAttribute('aria-selected'), 'true');
+    assert.equal(document.getElementById('host-info-panel').hidden, true);
+    assert.equal(document.getElementById('host-chapters').hidden, false);
+    assert.equal(document.getElementById('host-chapters-panel').hidden, false);
+    // Keyboard navigation moves through the host tabs and back into the scene tab.
+    sceneTab.click();
+    await flush();
+    sceneTab.focus();
+    sceneTab.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    assert.equal(document.activeElement, document.getElementById('host-queue'), 'ArrowLeft reaches the previous host tab');
+    assert.equal(hostPanel.hidden, true);
+    assert.equal(document.getElementById('host-queue').getAttribute('aria-selected'), 'true');
+    const before = calls.length;
+    document.getElementById('host-queue').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(document.activeElement, sceneTab, 'ArrowRight from the last host tab wraps to the scene tab');
+    assert.equal(sceneTab.getAttribute('aria-selected'), 'true');
+    assert.equal(hostPanel.hidden, false);
+    assert.equal(calls.length, before + 1);
+    assert.match(hostPanel.textContent, /Anna/);
+});
+
+test('Scene cards form a horizontal scroll-snap row with wheel/keyboard scrolling, 44px targets, reduced-motion support and Jellyfin variable fallbacks', async t => {
+    const { window, document, api } = player(t);
+    api.result = scenePayload({ entries: [{ name: 'Anna', role: 'Ada' }, { name: 'Bea', role: 'Berta' }] });
+    openScene(document);
+    await flush();
+    const css = document.getElementById('sxr-player-style').textContent;
+    const row = document.querySelector('#sxr-tabpanel-scene .sxr-cards');
+    assert.ok(row);
+    assert.equal(row.getAttribute('role'), 'list');
+    assert.equal(row.parentElement.getAttribute('role'), 'tabpanel');
+    assert.equal(row.querySelectorAll(':scope > .sxr-card-item').length, 2);
+    assert.equal(row.querySelectorAll('.sxr-card-item > .sxr-card[role="button"][tabindex="0"]').length, 2, 'cards stay separate, focusable list items');
+    assert.match(css, /\.sxr-cards\{[^}]*display:flex/);
+    assert.match(css, /\.sxr-cards\{[^}]*flex-direction:row/);
+    assert.match(css, /\.sxr-cards\{[^}]*overflow-x:auto/);
+    assert.match(css, /\.sxr-cards\{[^}]*scroll-snap-type:x mandatory/);
+    assert.match(css, /\.sxr-cards\{[^}]*scroll-behavior:smooth/);
+    assert.match(css, /\.sxr-cards\{[^}]*touch-action:pan-x/);
+    assert.match(css, /\.sxr-card-item\{[^}]*scroll-snap-align:start/);
+    assert.match(css, /\.sxr-card-item\{[^}]*flex:0 0 auto/);
+    assert.match(css, /\.sxr-card-media\{[^}]*aspect-ratio:2\/3/, 'portraits are vertical');
+    assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\.sxr-cards\{[^}]*scroll-behavior:auto/);
+    assert.match(css, /\.sxr-scene-toggle\[hidden\]\{display:none\}/);
+    // touch targets and focus visibility
+    for (const selector of ['#sxr-sheet .sxr-tab{', '#sxr-sheet .sxr-sheet-close{', '.sxr-host-tab{']) {
+        const start = css.indexOf(selector);
+        assert.ok(start >= 0, selector + ' rule exists');
+        const rule = css.slice(start, css.indexOf('}', start));
+        assert.match(rule, /min-height:44px/, selector + ' is at least 44px tall');
+    }
+    assert.match(css, /:focus-visible[^}]*outline:2px solid/);
+    // Jellyfin theme variables are used with literal fallbacks
+    assert.match(css, /var\(--theme-primary-color,#00a4dc\)/);
+    assert.match(css, /var\(--theme-accent-color,#74e4ff\)/);
+    assert.match(css, /var\(--jf-palette-primary-main,var\(--theme-primary-color,#00a4dc\)\)/, 'Jellyfin Web 12.4 primary token is used with legacy fallbacks');
+    assert.match(css, /var\(--jf-palette-secondary-main,var\(--theme-accent-color,#74e4ff\)\)/, 'Jellyfin Web 12.4 accent/focus token is used with legacy fallbacks');
+    // vertical mouse wheel scrolls the horizontal row when it overflows
+    Object.defineProperty(row, 'scrollWidth', { value: 900, configurable: true });
+    Object.defineProperty(row, 'clientWidth', { value: 300, configurable: true });
+    let left = 0;
+    Object.defineProperty(row, 'scrollLeft', { get: () => left, set: value => { left = value; }, configurable: true });
+    const wheel = new window.WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+    row.dispatchEvent(wheel);
+    assert.equal(wheel.defaultPrevented, true);
+    assert.equal(left, 120);
+    // Arrow keys scroll the row by roughly one card; reduced motion removes smooth scrolling
+    const moves = [];
+    row.scrollBy = options => { moves.push(options); };
+    const card = row.querySelector('.sxr-card');
+    const right = new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    card.dispatchEvent(right);
+    assert.equal(right.defaultPrevented, true);
+    assert.equal(moves.length, 1);
+    assert.ok(moves[0].left > 0);
+    assert.equal(moves[0].behavior, 'smooth');
+    window.matchMedia = () => ({ matches: true });
+    card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    assert.equal(moves.length, 2);
+    assert.ok(moves[1].left < 0);
+    assert.equal(moves[1].behavior, 'auto', 'prefers-reduced-motion disables smooth scrolling in the keyboard path too');
+});
+
+test('Cards fall back to the legacy single-voice fields and never guess a dub without a reported language', async t => {
+    const { window, document, video, calls, api } = player(t);
+    Object.defineProperty(video, 'audioTracks', { value: [{ enabled: true, language: 'de' }], configurable: true });
+    const legacy = { name: 'Alte Person', role: 'Alte Rolle', originalVoice: 'Orig Sprecher', dubVoice: 'Synch Sprecher',
+        originalSource: 'OV-Quelle', dubSource: 'DE-Quelle' };
+    api.result = scenePayload({ entries: [legacy] });
+    openScene(document);
+    await flush();
+    assert.match(calls[0], /language=de$/);
+    let card = document.querySelector('#sxr-tabpanel-scene .sxr-card');
+    assert.equal(card.querySelectorAll('.sxr-card-original').length, 1);
+    assert.match(card.querySelector('.sxr-card-original').textContent, /Orig Sprecher/);
+    assert.equal(card.querySelector('.sxr-card-original .sxr-badge-lang'), null, 'a legacy original voice has no documented language to badge');
+    const dub = card.querySelector('.sxr-card-dub');
+    assert.ok(dub);
+    assert.match(dub.textContent, /Synch Sprecher/);
+    assert.equal(dub.querySelector('.sxr-badge-lang').textContent, 'DE');
+    // The legacy source fields remain available in the toggled detail.
+    card.click();
+    const detail = card.querySelector('.sxr-card-detail');
+    assert.match(detail.textContent, /Originalstimme: Orig Sprecher – OV-Quelle/);
+    assert.match(detail.textContent, /Synchronstimme: Synch Sprecher \(DE\) – DE-Quelle/);
+    // Without a reported audio language the legacy dubVoice must not be presented as the active dub.
+    delete video.audioTracks;
+    api.result = scenePayload({ language: '', entries: [legacy] });
+    video.dispatchEvent(new window.Event('loadedmetadata'));
+    await flush();
+    assert.equal(calls.at(-1), '/media/SmartXRay/Items/' + item + '?positionMs=0', 'no language is sent without a reported track');
+    card = document.querySelector('#sxr-tabpanel-scene .sxr-card');
+    assert.equal(card.querySelector('.sxr-card-dub'), null, 'an unreported language must not guess a dub');
+    assert.match(card.querySelector('.sxr-card-original').textContent, /Orig Sprecher/);
 });

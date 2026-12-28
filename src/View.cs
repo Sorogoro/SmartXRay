@@ -3,9 +3,9 @@ namespace SmartXRay;
 /// <summary>Immutable view of a single version. Boundaries include entries below the display threshold.</summary>
 public sealed class SceneView
 {
-    private readonly Dictionary<string, Credit> _credits;
+    private readonly Dictionary<string, ResolvedCredit> _credits;
     private readonly Dictionary<string, TmdbCredit> _tmdb = [];
-    private readonly Dictionary<(string Key, string Language), Voice> _voices = [];
+    private readonly Dictionary<(string Key, string Language), Voice[]> _voices = [];
     private readonly long[] _edges;
     private readonly Appearance[][] _members;
     private readonly string _edition;
@@ -15,14 +15,12 @@ public sealed class SceneView
     public TmdbCredit? TmdbExtra(string key) => _tmdb.GetValueOrDefault(key);
 
     public SceneView(Credit[] fallback, Timeline? timeline, IEnumerable<ChangeVoice> changes, bool estimates = false,
-        TmdbCredit[]? tmdb = null, string[]? tmdbEstimateExtras = null)
+        TmdbCredit[]? tmdb = null, string[]? tmdbEstimateExtras = null,
+        IReadOnlyDictionary<string, CastEdit>? edits = null)
     {
         _estimates = estimates;
         _edition = timeline?.Edition ?? "";
-        _credits = (timeline?.People ?? []).Concat(fallback)
-            .DistinctBy(c => c.Key).DistinctBy(c => (c.Name, c.Role)).ToDictionary(c => c.Key);
-        // Keep distinct imported character keys even when credits have identical labels.
-        foreach (var c in timeline?.People ?? []) _credits[c.Key] = c;
+        _credits = CastResolver.Build(timeline, fallback, edits).ToDictionary(c => c.Credit.Key);
         if (tmdb is { Length: > 0 })
         {
             // Face estimates may use a TMDB-only extra key. Only keys explicitly marked by
@@ -38,7 +36,8 @@ public sealed class SceneView
             // Display-only fallback: local Jellyfin cast and already-present timeline people win.
             var present = fallback.Concat(timeline?.People ?? [])
                 .Select(c => TmdbJson.NormalizeName(c.Name)).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
-            var pairs = _credits.Values.Select(c => (TmdbJson.NormalizeName(c.Name), c.Role)).ToHashSet();
+            var pairs = _credits.Values.Select(c => (TmdbJson.NormalizeName(c.ActorName), c.CharacterName))
+                .ToHashSet();
             var people = new HashSet<int>();
             var added = 0;
             foreach (var person in tmdb)
@@ -52,17 +51,21 @@ public sealed class SceneView
                 if (normalized.Length == 0 || present.Contains(normalized) || !people.Add(person.PersonId)) continue;
                 var key = TmdbJson.ExtraKey(person.PersonId, role);
                 if (estimateExtras.Contains(key)) continue;
-                if (!Importer.KeyPattern().IsMatch(key) || _credits.ContainsKey(key) || !pairs.Add((normalized, role))) continue;
-                _credits[key] = new Credit(key, name, role, ImageId: null);
+                if (!Importer.KeyPattern().IsMatch(key) || _credits.ContainsKey(key) || !pairs.Add((normalized, role ?? name))) continue;
+                var credit = new Credit(key, name, role, ImageId: null);
+                _credits[key] = CastResolver.Resolve(credit, null, null);
                 _tmdb[key] = person;
                 added++;
             }
         }
-        foreach (var c in _credits.Values)
-            foreach (var v in c.Voices ?? [])
-                _voices[(c.Key, v.Original ? "" : Languages.Normalize(v.Language))] = v;
-        foreach (var v in changes)
-            _voices[(v.Key, v.Original ? "" : v.Language)] = new(v.Language, v.Name, v.Original, "Manuell");
+        // Voices are explicit claims on a credited role. Multiple original speakers and multiple
+        // speakers per dub language are preserved; the audio track only selects the dub slot.
+        foreach (var credit in _credits.Values)
+            foreach (var voice in credit.Credit.Voices ?? [])
+                Add(credit.Credit.Key, voice.Original ? "" : Languages.Normalize(voice.Language), voice);
+        foreach (var change in changes)
+            _voices[(change.Key, change.Original ? "" : change.Language)] =
+                [new(change.Language, change.Name, change.Original, "Manuell")];
 
         var events = (timeline?.Scenes ?? []).SelectMany(a => new[] { (At:a.StartMs, Add:true, Value:a),
             (At:a.EndMs, Add:false, Value:a) }).OrderBy(e => e.At).ThenBy(e => e.Add);
@@ -81,8 +84,17 @@ public sealed class SceneView
         }
         _edges = edges.ToArray();
         _members = members.ToArray();
-        Weight = 1024 + total * 96 + _edges.Length * 48 + _credits.Count * 1024 + _voices.Count * 512;
+        Weight = 1024 + total * 96 + _edges.Length * 48 + _credits.Count * 1024 +
+            _voices.Sum(v => Math.Max(1, v.Value.Length)) * 512 +
+            _credits.Values.Sum(c => c.Aliases.Length) * 128;
         Source = timeline?.Source ?? "Jellyfin";
+    }
+
+    private void Add(string key, string language, Voice voice)
+    {
+        if (_voices.TryGetValue((key, language), out var known))
+            _voices[(key, language)] = [.. known, voice];
+        else _voices[(key, language)] = [voice];
     }
 
     private string Source { get; }
@@ -95,14 +107,19 @@ public sealed class SceneView
         var index = ms.HasValue ? Array.BinarySearch(_edges, ms.Value) : -1;
         if (index < 0) index = ~index - 1;
         var scene = index >= 0 ? _members[index].Where(a => a.Confidence >= minimum).ToArray() : [];
-        Entry Describe(Credit c, Appearance? a)
+        Entry Describe(ResolvedCredit credit, Appearance? a)
         {
-            var original = _voices.GetValueOrDefault((c.Key, ""));
-            var dub = lang == "" ? null : _voices.GetValueOrDefault((c.Key, lang));
-            return new(c.Key, c.Name, c.Role, original?.Name, dub?.Name, c.ImageId,
-                c.CharacterImage ? "local" : _tmdb.ContainsKey(c.Key) ? "tmdb" : null,
+            var key = credit.Credit.Key;
+            var original = _voices.GetValueOrDefault((key, "")) ?? [];
+            var dub = lang == "" ? [] : _voices.GetValueOrDefault((key, lang)) ?? [];
+            var firstOriginal = original.FirstOrDefault();
+            var firstDub = dub.FirstOrDefault();
+            return new(key, credit.ActorName, credit.CharacterName, firstOriginal?.Name, firstDub?.Name,
+                credit.Credit.ImageId,
+                credit.CharacterImage ? "local" : _tmdb.ContainsKey(key) ? "tmdb" : null,
                 a?.Source ?? (a == null ? "Besetzung" : Source), a?.Confidence,
-                original?.Source, dub?.Source);
+                firstOriginal?.Source, firstDub?.Source, credit.CharacterId, credit.CharacterName, credit.Aliases,
+                credit.Masked, credit.TwinGroup, credit.ActorId, credit.Assignment, original, dub);
         }
         var entries = scene.Length > 0
             ? scene.Select(a => Describe(_credits[a.Key], a)).ToArray()

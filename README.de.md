@@ -6,11 +6,16 @@
 
 Smart X-Ray ist ein eigenständiges, frühes Jellyfin-Plugin, das Besetzung, Rollen und belegte Stimmen für die aktuelle Szene anzeigt. Es arbeitet bedarfsgesteuert, ohne vollständigen Bibliotheksscan.
 
+> **Versionsstand.** Dieser Quellbaum hat die Version **0.5.0.0**. Das letzte veröffentlichte Plugin-Paket und der Repository-Eintrag bleiben **0.4.1.0**; ein 0.5.0.0-Paket ist noch nicht veröffentlicht. Der In-Szene-Tab, das erweiterte Charakter-/Stimmenmodell sowie die Behandlung maskierter Charaktere und Zwillinge gehören zu dieser Entwicklungsversion. Die neuen Funktionen auf Quellcodeebene beschreibt die [Anleitung zu In-Szene, Charakteren und Stimmen](docs/Szenen.md).
+
 ## Funktionen
 
 - **Bedarfsgesteuerte Szenendaten.** Bestehende Zeitachsen aus Importen, Begleitdateien oder einem optionalen Katalog werden zuerst genutzt; andernfalls prüft der lokale Gesichtsabgleich ein 60-Sekunden-Fenster.
 - **Lokal und sparsam.** Trickplay-Bilder werden bevorzugt; FFmpeg-Stichproben sind optional.
 - **X-Ray-Panel.** Besetzung, Rollen und belegte Stimmen zur aktiven Tonspur; keine Spracherkennung.
+- **In-Szene-Tab (0.5.0.0).** Ein im Player-Stil gehaltenes Sheet ergänzt den Tab **In dieser Szene** (englisch: *In scene*) mit horizontalen Darstellerkarten und einer X-Ray-Liste daneben. Das bisherige Hover- und Pin-Panel bleibt erhalten. Nur der HTML5-Player von Jellyfin Web 12.4 ist integriert und getestet.
+- **Charakterbezogene Besetzung (0.5.0.0).** Charakter-IDs, Aliasse, mehrere Rollen pro Darsteller, mehrere Darsteller pro Rolle und ausdrückliche Zwilling-Gruppen. Maskierte/kostümierte Zuordnungen gelten ohne ausdrückliche Bestätigung als Schätzung.
+- **Mehr Stimmdaten (0.5.0.0).** Mehrere Original- und Synchronstimmen pro Rolle und Sprache werden passend zur aktiven Tonspur angezeigt. Fehlende Sprecher bleiben leer; keine Stimme wird geraten oder automatisch abgerufen.
 - **Optionale Metadaten.** TMDB ergänzt fehlende Besetzung, Rollen und Porträts nur zur Anzeige.
 
 <p align="center"><img src="docs/player.png" alt="X-Ray-Panel mit synthetischen Testdaten" width="800"></p>
@@ -21,19 +26,19 @@ Das Plugin bietet eine Server-API und ein Jellyfin-Web-Playerskript (`src/Web/pl
 
 | App | Status | Hinweise |
 | --- | --- | --- |
-| Jellyfin Web 12.4 | Unterstützt, getestet | X-Ray benötigt `player.js`; Hover öffnet das Panel, Klick heftet es an. |
-| Jellyfin Android | Ungetestet; nicht integriert | Die WebView-Nutzung würde ein angepasstes Web-Frontend und dessen HTML5-Player erfordern; native oder externe Player erhalten keine X-Ray-Schaltfläche. |
-| Swiftfin | Nicht integriert | Keine Integration; der SwiftUI-Player braucht eine eigene Implementierung. |
-| Streamyfin | Nicht integriert | Keine Integration; der React-Native-Player braucht eine eigene Implementierung. |
-| Wholphin | Nicht integriert | Keine Android-TV-Integration und kein Test in diesem Repository. |
-| Jellyfin Media Player | Ungetestet | Keine eigene Integration und kein Test dokumentiert. |
+| Jellyfin Web 12.4 | Unterstützt, getestet | Benötigt `player.js`; Hover öffnet das Panel, Klick heftet es an. Version 0.5.0.0 ergänzt OSD-Schaltfläche und Player-Sheet mit Kapsel-Tabs. Der Standard-Player von 12.4 hat keine Info-/Chapters-/Queue-Tab-Leiste. |
+| Jellyfin Android | Ungetestet; nicht integriert | Standard ist der native ExoPlayer; der Modus „Web player“ mit HTML5 ist nur eine Option. Native und externe Player erhalten keine X-Ray-Einblendung und bräuchten App-Code. |
+| Swiftfin | Nicht integriert | Der SwiftUI-Player besitzt bereits Supplement-Tabs **Info / Chapters / Queue**. Ein zusätzlicher Tab „In scene“ wäre eine Änderung an Swiftfin (PR/Fork), keine Server-Plugin-Injektion. Ungetestet. |
+| Streamyfin | Nicht integriert | Der React-Native-Player nutzt getrennte Overlays/Sheets, nicht diese Tab-Leiste. Braucht eine eigene App-Implementierung. |
+| Wholphin | Nicht integriert | Android-TV-App mit getrennten Chapters- und Queue-Overlays; keine Integration und kein Test in diesem Repository. |
+| Jellyfin Desktop (früher Jellyfin Media Player) | Ungetestet; nicht integriert | Qt WebEngine plus libmpv. Der MPV-Pfad bietet kein HTML5-`<video>`; das aktuelle Web-Skript greift dort nicht. |
 | Weitere TV-, Desktop-, Cast- und Drittanbieter-Apps | Nicht integriert; keine zugesicherte Unterstützung | Eigene Oberflächen können die authentifizierte API mit Medien-ID, Position und Tonspur nutzen. |
 
-Getestet ist nur Jellyfin Web 12.4. Siehe [Webplayer und Clients](docs/Web.md).
+Getestet ist nur Jellyfin Web 12.4. Die Trias Info/Chapters/Queue ist nur bei Swiftfin belegt; keiner der geprüften Upstream-Clients enthält bereits einen Tab „In scene“. Siehe [Webplayer und Clients](docs/Web.md) und [In-Szene-Integration](docs/Szenen.md).
 
 ## Installation
 
-Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles Paket: **0.4.1.0**; siehe [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md).
+Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles veröffentlichtes Paket: **0.4.1.0**; siehe [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md). Die Funktionen der [In-Szene-Anleitung](docs/Szenen.md) gehören zur Quellversion **0.5.0.0** und erfordern eine Installation aus dem aktuellen Quellcode-Build (oder ein künftiges Paket).
 
 1. Im Jellyfin-Dashboard **Plugins → Repositories** öffnen, diese URL eintragen und speichern:
 
@@ -57,11 +62,14 @@ Manuelle Installation und Upgrades: [INSTALL.md](INSTALL.md). Optionaler Install
 3. **Trickplay zuerst.** Vorhandene Trickplay-Bilder werden genutzt; neue Vorschauen entstehen nicht. Ein Treffer braucht zwei Beobachtungen im Abstand von 0,5–12 s; Kachelintervalle über 12 s werden deshalb übersprungen. FFmpeg-Stichproben sind optional, wenn Vorschauen fehlen oder unzureichend sind.
 4. **Schätzungen.** Gesichtstreffer sind als **Geschätzt** markiert und in der API `estimated: true`; Werte sind Kosinus-Ähnlichkeiten, keine Wahrscheinlichkeiten, und die Genauigkeit bei kommerziellen Inhalten ist nicht belegt. Nur Besetzungskandidaten werden benannt; Gesichter in den Stichproben werden verarbeitet.
 5. **Optionale TMDB.** TMDB ergänzt fehlende Besetzung, Rollen und Porträts nur zur Anzeige; es liefert keine Szenenzeiten oder Stimmen. TMDB-Gesichtsreferenzen sind getrennt und optional.
-6. **Stimmen folgen der Tonspur.** Original- und Synchronstimmen erscheinen zur aktiven Tonspur, wenn sie in importierten Szenendaten dokumentiert oder manuell erfasst wurden. Smart X-Ray erkennt keine Sprecher und leitet keine Stimmen aus Gesichtern, Rollen oder TMDB ab; ohne gemeldete Sprache erscheint keine Synchronstimme.
+6. **Stimmen folgen der Tonspur.** Original- und Synchronstimmen erscheinen zur aktiven Tonspur, wenn sie in importierten Szenendaten dokumentiert oder manuell erfasst wurden. Mehrere Sprecher pro Rolle und Sprache bleiben erhalten. Smart X-Ray erkennt keine Sprecher und leitet keine Stimmen aus Gesichtern, Rollen oder TMDB ab; es ruft auch keine Stimmdatenbank automatisch ab. Ohne gemeldete Sprache erscheint keine Synchronstimme.
+7. **Charaktere, Masken und Zwillinge (0.5.0.0).** Importierte `characters` und Felder der Rollen unterscheiden Charaktere, Darsteller und Zwillinge, ohne ähnliche Gesichter zusammenzuführen. Ein Kostüm oder eine Maske beweist keinen Darsteller; eine unbestätigte maskierte Zuordnung wird als `assignmentCertainty: "estimated"` ausgeliefert. Ein Gesichtstreffer darf keine einzelne Rolle erzwingen, wenn ein Darsteller mehreren unterschiedlichen Charakteren zugeordnet ist.
 
 ## Datenschutz, Grenzen und Rechte
 
 Werte sind Ähnlichkeiten, keine Wahrscheinlichkeiten; die Treffergenauigkeit bei kommerziellen Inhalten ist nicht belegt. Referenzbilder sind personenbezogene Daten, möglicherweise biometrische Daten besonderer Kategorien. Jellyfin- und Altbestandsporträts sind standardmäßig Referenzquellen mit nicht verifizierter Herkunft; das Öffnen eines Titels in der Verwaltung kann sie abrufen und kopieren, auch wenn der Gesichtsabgleich aus ist. Uploads erfordern eine Rechtebestätigung. Referenzbilder, geprüfte Fenster und Treffer werden gespeichert; Fenster laufen nicht automatisch ab. Die TMDB-Anzeige ist standardmäßig aus und benötigt einen serverseitigen Schlüssel. Die [Bedingungen](https://www.themoviedb.org/api-terms-of-use) untersagen ML-/KI-Nutzung einschließlich Training und sehen dafür keine Standardfreigabe vor. TMDB-Gesichtsreferenzen sind optional und nur bei ausdrücklicher schriftlicher Sondervereinbarung außerhalb der Standard-API-Bedingungen zulässig; die Software prüft sie nicht, und `SMARTXRAY_TMDB_FACE_REFERENCES=1` ist nur eine Selbstauskunft. TMDB-Porträts können auch indirekt über Jellyfin-Bilder, den Altbestand oder Admin-Uploads in den lokalen Abgleich gelangen; die Gates erfassen diesen Weg nicht. TMDB-Referenzen laufen nach 150 Tagen ab und werden beim Start und im Hintergrund entfernt; werden dabei Referenzen entfernt, werden alle abgeschlossenen Gesichtsfenster verworfen. TMDB-Zusatzpersonen werden nur bei aktiver TMDB-Anzeige und vollständig offenem Face-Gate zu Kandidaten; beim Abschalten der Anzeige werden abgeschlossene Fenster mit `tm-`-Treffern verworfen.
+
+Die Charakter- und Stimmerweiterung in 0.5.0.0 führt keinen Bibliotheksscan und keine neue ausgehende Übertragung ein. Videos, Charakterbilder, Gesichtsreferenzen und Embeddings bleiben lokal. Charakterbilder sind Anzeigebilder, keine biometrischen Referenzen, und werden nicht automatisch an die Gesichtserkennung übergeben. Synchron-/Originalsprecher und alternative Charakternamen müssen aus zulässigen, dokumentierten Importen oder manuellen Zuordnungen stammen; das Plugin prüft diese Angaben nicht und füllt fehlende Sprecher nicht durch Raten. Eine Zwilling-Marge von 0,15 ist eine Sicherheitsregel für lokale Schätzungen, keine Garantie für korrekte Zwilling-Erkennung.
 
 ## Dokumentation
 
@@ -70,7 +78,7 @@ Jede Anleitung hat oben einen Sprachwechsel.
 | Bereich | Anleitungen |
 | --- | --- |
 | Einrichtung | [Manuelle Installation](INSTALL.md) · [Installer für Ubuntu/Debian](deploy/README.md) · [Plugin-Repository](repository/README.md) |
-| Clients und Nutzung | [Webplayer und Clients](docs/Web.md) · [Gesichtserkennung](docs/Gesichter.md) · [TMDB](docs/TMDB.md) · [Andere Schnittfassungen](docs/Analyse.md) · [Szenenkatalog](docs/Dienst.md) |
+| Clients und Nutzung | [In-Szene-Tab, Charaktere und Stimmen](docs/Szenen.md) · [Webplayer und Clients](docs/Web.md) · [Gesichtserkennung](docs/Gesichter.md) · [TMDB](docs/TMDB.md) · [Andere Schnittfassungen](docs/Analyse.md) · [Szenenkatalog](docs/Dienst.md) |
 | Referenz | [API](docs/API.md) · [Architektur](docs/Architektur.md) · [Messwerte](docs/Benchmarks.md) · [Vergleich](docs/Vergleich.md) |
 | Projekt | [Quellanalyse](docs/Bestand.md) · [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) · [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) · [Installer-Tests](tests/installer/README.md) |
 

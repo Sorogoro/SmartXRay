@@ -1,0 +1,69 @@
+{
+  "format": "smart-xray/1",
+  "edition": "Demo-Masken und Zwillinge, 40 Sekunden",
+  "durationMs": 40000,
+  "source": "Fiktiver Testdatensatz (keine realen Darstellerzuordnungen)",
+  "license": "CC0-1.0",
+  "characters": [
+    {
+      "id": "night-moth",
+      "name": "Nachtfalter",
+      "aliases": ["Nachtfalter / Elias Vance", "Der Nachtfalter"],
+      "masked": true,
+      "image": true
+    },
+    { "id": "zack", "name": "Zack", "twinGroup": "demo-twins" },
+    { "id": "cody", "name": "Cody", "twinGroup": "demo-twins" }
+  ],
+  "people": [
+    {
+      "key": "night-moth-estimate",
+      "name": "Demo Darsteller A",
+      "role": "Nachtfalter",
+      "characterId": "night-moth",
+      "actorId": "demo-mask-a",
+      "assignment": "estimated",
+      "characterImage": true,
+      "voices": [
+        { "language": "en", "name": "Demo Originalsprecher", "original": true, "source": "Fiktiver Demo-Originalcast" },
+        { "language": "de", "name": "Demo Synchronstimme DE", "original": false, "source": "Fiktiver Demo-Synchroncast DE" }
+      ]
+    },
+    {
+      "key": "night-moth-confirmed",
+      "name": "Demo Darsteller B",
+      "role": "Nachtfalter",
+      "characterId": "night-moth",
+      "actorId": "demo-mask-b",
+      "assignment": "confirmed",
+      "voices": [
+        { "language": "en", "name": "Demo Originalsprecher", "original": true, "source": "Fiktiver Demo-Originalcast" },
+        { "language": "de", "name": "Demo Synchronstimme DE", "original": false, "source": "Fiktiver Demo-Synchroncast DE" }
+      ]
+    },
+    {
+      "key": "zack",
+      "name": "Demo Zwilling A",
+      "role": "Zack",
+      "characterId": "zack",
+      "actorId": "demo-twin-a",
+      "assignment": "confirmed"
+    },
+    {
+      "key": "cody",
+      "name": "Demo Zwilling B",
+      "role": "Cody",
+      "characterId": "cody",
+      "actorId": "demo-twin-b",
+      "assignment": "confirmed"
+    }
+  ],
+  "scenes": [
+    { "startMs": 0, "endMs": 10000, "key": "night-moth-estimate", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 0, "endMs": 10000, "key": "zack", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 10000, "endMs": 20000, "key": "night-moth-confirmed", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 10000, "endMs": 20000, "key": "cody", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 20000, "endMs": 30000, "key": "zack", "confidence": 1.0, "source": "Demo-Zeitachse" },
+    { "startMs": 20000, "endMs": 30000, "key": "cody", "confidence": 1.0, "source": "Demo-Zeitachse" }
+  ]
+}
