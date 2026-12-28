@@ -266,18 +266,18 @@ try {
   }
   eq(r.status, 0, 'helper catalog works');
   eq(r.kv.FOUND, '1', 'Smart X-Ray found in the real plugin catalog');
-  eq(r.kv.VERSION, '0.5.0.0', 'catalog version is 0.5.0.0');
+  eq(r.kv.VERSION, '0.5.1.0', 'catalog version is 0.5.1.0');
   eq(r.kv.TARGET_ABI, '12.4.0.0', 'catalog targetAbi is 12.4.0.0');
   eq(r.kv.PACKAGE_NAME, 'Smart X-Ray', 'catalog package name');
   eq(r.kv.REPOSITORY_URL, MANIFEST_URL, 'catalog repositoryUrl');
   eq(r.kv.GUID.replace(/-/g, '').toLowerCase(), '1ab62c656afb488db0ba72bba8a91f90', 'catalog GUID');
 
   console.log('Installing via POST /Packages/Installed ...');
-  r = helperCall('install', { token, args: ['--manifest-url', MANIFEST_URL, '--version', '0.5.0.0'] });
+  r = helperCall('install', { token, args: ['--manifest-url', MANIFEST_URL, '--version', '0.5.1.0'] });
   if (r.status !== 0) throw new Error(`install failed: ${r.stdout} ${r.stderr}`);
   eq(r.status, 0, 'helper install works');
   eq(r.kv.INSTALLED, '1', 'install request accepted');
-  eq(r.kv.VERSION, '0.5.0.0', 'install version');
+  eq(r.kv.VERSION, '0.5.1.0', 'install version');
   const pluginDir = await waitFor(() => {
     const dirs = findPluginDirs();
     return dirs.length > 0 ? dirs[0] : null;
@@ -286,7 +286,7 @@ try {
   for (const rel of ['Jellyfin.Plugin.SmartXRay.dll', 'meta.json', 'face-worker/setup.sh', 'face-worker/worker.py', 'face-worker/requirements.txt', 'docs/Gesichter.md', 'docs/TMDB.md']) {
     ok(existsSync(join(pluginDir, rel)), `installed package contains ${rel}`);
   }
-  ok(pluginDir.endsWith('Smart X-Ray_0.5.0.0'), 'API installs into plugins/Smart X-Ray_0.5.0.0');
+  ok(pluginDir.endsWith('Smart X-Ray_0.5.1.0'), 'API installs into plugins/Smart X-Ray_0.5.1.0');
 
   r = helperCall('plugins', { token });
   eq(r.status, 0, 'plugins after install');
@@ -300,7 +300,7 @@ try {
   r = helperCall('plugins', { token });
   eq(r.status, 0, 'plugins after restart');
   eq(r.kv.INSTALLED, '1', 'Smart X-Ray loaded after restart');
-  eq(r.kv.VERSION, '0.5.0.0', 'active plugin version');
+  eq(r.kv.VERSION, '0.5.1.0', 'active plugin version');
   eq(r.kv.STATUS, 'Active', 'active plugin status');
 
   r = helperCall('admin', { token });

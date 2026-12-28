@@ -2,7 +2,7 @@
 
 # In-scene tab, characters and voices
 
-This page describes the released Smart X-Ray **0.5.0.0** with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. Version 0.5.0.0 is published through the plugin repository (tag `v0.5.0.0`); 0.4.1.0 and older versions remain available as history. The existing database and `smart-xray/1` documents remain usable.
+This page describes the released Smart X-Ray **0.5.1.0** with the **In scene** player tab, multilingual original and dub voices, masked characters, multiple roles and twins. Version 0.5.1.0 is published through the plugin repository (tag `v0.5.1.0`); 0.5.0.0 and older versions remain available as history. The existing database and `smart-xray/1` documents remain usable.
 
 ## 1. Player integration and client status
 
@@ -11,11 +11,11 @@ This page describes the released Smart X-Ray **0.5.0.0** with the **In scene** p
 `src/Web/player.js` extends the HTML5 player of Jellyfin Web with a player sheet and a capsule-style tab bar:
 
 - **In dieser Szene** (English: *In scene*; the UI label itself remains German for now) shows the performers belonging to the current playback position as horizontal, scrollable cards with portrait, performer name, role name, character hints and — when documented — original and dub voices.
-- **X-Ray** shows the previous vertical list with sources, estimates and the TMDB notice.
+- **X-Ray** shows the previous vertical list with sources, estimates and the compact TMDB mark. The complete mandatory text remains reachable in the admin area and via the info control of the mark.
 - The previous X-Ray hover and pin behaviour remains available as an alternative.
 - Cards update during playback from the position, react to seeks and audio-track changes, and load only while the player area is visible. The existing six-second and race guards remain in force.
 - Mouse, touch and keyboard are supported: scrolling/swiping, focusable cards, Enter/Space for details, arrow/Home/End navigation in the tab bar and Escape to close with focus returned. Focus rings are visible, touch targets are at least 44 px, and `prefers-reduced-motion` is respected.
-- On narrow or short displays the sheet becomes a bottom sheet. The cards stay horizontal; the content is not converted into a desktop table.
+- Since 0.5.1.0 the sheet is more compact (at most 48 rem wide, 62 vh high, cards 6.75–8.5 rem); the hover panel uses a 19 rem width and smaller portraits. On narrow or short displays the sheet becomes a bottom sheet. The cards stay horizontal; the content is not converted into a desktop table.
 
 The player also looks for a host tab list. If a player actually exposes a `role="tablist"` with suitable player sections, a tab can be attached there. Jellyfin Web 12.4 has no such bar. There the additional OSD button opens the player sheet with its own tab bar. No existing section named “Info”, “Chapters” or “Queue” is replaced or rebuilt.
 

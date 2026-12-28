@@ -1,10 +1,10 @@
 [English](README.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
 
-# Smart X-Ray 0.5.0.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
+# Smart X-Ray 0.5.1.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
 
-**Status: 0.5.0.0 ist veröffentlicht.** Das Installerskript ist gegenüber 0.4.0.0 unverändert; Paketname, Manifest und Tag `v0.5.0.0` beziehen sich auf diesen Stand.
+**Status: 0.5.1.0 ist veröffentlicht.** Das Installerskript ist gegenüber 0.4.0.0 unverändert; Paketname, Manifest und Tag `v0.5.1.0` beziehen sich auf diesen Stand.
 
-`deploy/install.sh` installiert Smart X-Ray (Zielversion 0.5.0.0) auf einem **nativen**
+`deploy/install.sh` installiert Smart X-Ray (Zielversion 0.5.1.0) auf einem **nativen**
 Jellyfin-Server (Ubuntu/Debian, systemd) und richtet die optionale lokale
 Gesichtserkennung ein. Das Skript ist gegenüber 0.3.0.0 unverändert und arbeitet
 manifestbasiert:
@@ -26,10 +26,10 @@ manifestbasiert:
    nur bei Änderung. Danach ggf. ein Neustart, damit Jellyfin 12.4 die neue
    Quelle lädt; `GET /Packages`, Auswahl von **Smart X-Ray** anhand GUID
    `1ab62c65-6afb-488d-b0ba-72bba8a91f90` und kompatiblem `targetAbi`. Nach
-   dem Release führt das Manifest **0.5.0.0 als aktuelle Version**;
+   dem Release führt das Manifest **0.5.1.0 als aktuelle Version**;
    **0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als ältere Versionen** erhalten. Der
    Installer wählt ohne `--plugin-version` die neueste kompatible Version aus
-   dem Manifest. Das Manifest führt **0.5.0.0** als aktuelle Version.
+   dem Manifest. Das Manifest führt **0.5.1.0** als aktuelle Version.
 4. Installation über `POST /Packages/Installed/{name}?assemblyGuid=&version=&repositoryUrl=`
    (kein ZIP-Download durch das Skript, keine MD5-Prüfung im Skript – das
    erledigt Jellyfin). Danach werden alte Plugin-Ordner derselben GUID **nach
@@ -66,7 +66,7 @@ einem Upgrade sichern.
 
 ## Installer herunterladen und ausführen
 
-Der Tag `v0.5.0.0` ist veröffentlicht. Der Tag pinnt das Installerskript, nicht
+Der Tag `v0.5.1.0` ist veröffentlicht. Der Tag pinnt das Installerskript, nicht
 die Paketversion: Manifest und ZIP werden aus `main` geladen; ohne
 `--plugin-version` installiert der Installer die neueste kompatible Version.
 Da das Skript unverändert ist, liefert auch der bisherige Tag `v0.4.0.0`
@@ -74,14 +74,14 @@ dieselbe Skriptfassung.
 
 ```bash
 curl -fsSL -o /tmp/smartxray-install.sh \
-  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.5.0.0/deploy/install.sh
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.5.1.0/deploy/install.sh
 less /tmp/smartxray-install.sh
 sudo bash /tmp/smartxray-install.sh --dry-run   # Trockenlauf (nur lesend)
 sudo bash /tmp/smartxray-install.sh
 ```
 
 Das Skript nicht direkt per Pipe an eine Shell übergeben. Für einen
-reproduzierbaren Lauf `--plugin-version 0.5.0.0` setzen und die
+reproduzierbaren Lauf `--plugin-version 0.5.1.0` setzen und die
 ZIP-Prüfsumme prüfen. Ohne Root scheitert der Lauf mit Exit-Code 3. Der Installer ist als
 **einzelne, in sich geschlossene Bash-Datei** gebaut (der Jellyfin-API-Helfer ist
 als Python-Heredoc eingebettet); es müssen keine weiteren Dateien geladen
@@ -124,7 +124,7 @@ werden. `--help` zeigt alle Optionen.
 | `--config-dir DIR` | Jellyfin-Konfigordner; Standard `JELLYFIN_CONFIG_DIR` bzw. `/etc/jellyfin`. |
 | `--face-home DIR` | Ziel für venv/Modelle (Standard `/opt/smart-xray/face`; absolut, keine Leer-/Sonderzeichen, kein Symlink). |
 | `--python PATH` | Python 3.10–3.14 (Standard `python3`). |
-| `--plugin-version VERSION` | Version fest vorgeben; Standard: neueste kompatible aus dem Repository (mit dem Release 0.5.0.0; 0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie im Manifest). |
+| `--plugin-version VERSION` | Version fest vorgeben; Standard: neueste kompatible aus dem Repository (mit dem Release 0.5.1.0; 0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie im Manifest). |
 | `--apt ask\|yes\|no` | Fehlende Pakete installieren: fragen (Standard), ja, nein. |
 | `--yes` | Keine Rückfragen (apt bei Bedarf); das Admin-Passwort wird weiterhin über `/dev/tty` abgefragt. |
 | `--skip-face` | Nur Plugin installieren; kein setup.sh, kein Drop-in, keine faceReady-/Smoke-Prüfung. |
@@ -301,8 +301,8 @@ node tests/installer/run-all.mjs            # Syntax, Helper-Mock, E2E-Sandbox, 
 node tests/installer/run-all.mjs --no-real  # ohne lokale Jellyfin-12.4-Instanz
 ```
 
-Das Installer-Skript ist für 0.5.0.0 unverändert. Der Lauf **ohne echten
-Jellyfin** wurde für 0.5.0.0 erneut ausgeführt: **8/8 Checks**, API-Helfer-Mock
+Das Installer-Skript ist für 0.5.1.0 unverändert. Der Lauf **ohne echten
+Jellyfin** wurde für 0.5.1.0 erneut ausgeführt: **8/8 Checks**, API-Helfer-Mock
 mit **160** Prüfungen, Bash-Sandbox mit **473** Prüfungen und **5× `bash -n`**.
 Die Tests umfassen Bash-Syntax, den eingebetteten API-Helfer gegen einen Mock
 und die komplette Bash-Orchestrierung in einer Git-Bash-Sandbox mit gestubbten
@@ -310,8 +310,8 @@ Systembefehlen (u. a. Idempotenz, Dry-Run, falsches Passwort, Docker-Abbruch,
 `--skip-face`, Drop-in-Konflikt, `--no-restart`-Abbruch vor
 Repository-Änderung, ungültiges `--python`, TMDb-Nein/Ja ohne Wertausgabe).
 **Ein realer Installer-Test gegen das veröffentlichte Repository ist für
-0.5.0.0 nicht dokumentiert**; die Versionserwartung im realen Test wurde auf
-0.5.0.0 umgestellt, der Test gegen echtes Jellyfin wurde in diesem Lauf aber
+0.5.1.0 nicht dokumentiert**; die Versionserwartung im realen Test wurde auf
+0.5.1.0 umgestellt, der Test gegen echtes Jellyfin wurde in diesem Lauf aber
 übersprungen. Die Testbeschreibung und der letzte Lauf stehen in
 [`tests/installer/README.md`](../tests/installer/README.md).
 

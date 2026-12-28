@@ -6,7 +6,7 @@
 
 Smart X-Ray ist ein eigenständiges, frühes Jellyfin-Plugin, das Besetzung, Rollen und belegte Stimmen für die aktuelle Szene anzeigt. Es arbeitet bedarfsgesteuert, ohne vollständigen Bibliotheksscan.
 
-> **Veröffentlichungsstand.** **0.5.0.0** ist auf `main` veröffentlicht, mit Tag `v0.5.0.0` markiert und über das Plugin-Repository verfügbar. Das Paket enthält den In-Szene-Player-Tab, das erweiterte Charakter-/Stimmenmodell sowie die Behandlung maskierter Charaktere und Zwillinge. Siehe [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md) und [Anleitung zu In-Szene, Charakteren und Stimmen](docs/Szenen.md).
+> **Veröffentlichungsstand.** **0.5.1.0** ist auf `main` veröffentlicht, mit Tag `v0.5.1.0` markiert und über das Plugin-Repository verfügbar. Das Paket enthält den In-Szene-Player-Tab, das erweiterte Charakter-/Stimmenmodell sowie die Behandlung maskierter Charaktere und Zwillinge; 0.5.1.0 macht Sheet und X-Ray-Panel kompakter und fasst die TMDB-Attribution im Player als Logo mit Info-Schaltfläche zusammen. Siehe [Änderungsbericht 0.5.1.0](docs/Änderungsbericht-0.5.1.0.md) und [Anleitung zu In-Szene, Charakteren und Stimmen](docs/Szenen.md).
 
 ## Funktionen
 
@@ -14,6 +14,7 @@ Smart X-Ray ist ein eigenständiges, frühes Jellyfin-Plugin, das Besetzung, Rol
 - **Lokal und sparsam.** Trickplay-Bilder werden bevorzugt; FFmpeg-Stichproben sind optional.
 - **X-Ray-Panel.** Besetzung, Rollen und belegte Stimmen zur aktiven Tonspur; keine Spracherkennung.
 - **In-Szene-Tab (0.5.0.0).** Ein im Player-Stil gehaltenes Sheet ergänzt den Tab **In dieser Szene** (englisch: *In scene*) mit horizontalen Darstellerkarten und einer X-Ray-Liste daneben. Das bisherige Hover- und Pin-Panel bleibt erhalten. Nur der HTML5-Player von Jellyfin Web 12.4 ist integriert und getestet.
+- **Kompakte Anzeige (0.5.1.0).** Das Szenen-Sheet ist schmaler und niedriger, die Karten sind kleiner; auch X-Ray-Panel und X-Ray-Liste wurden verdichtet. Die TMDB-Attribution erscheint als kompaktes Logo mit Info-Schaltfläche; der Pflichttext bleibt aufklappbar und dauerhaft in der Verwaltung sichtbar.
 - **Charakterbezogene Besetzung (0.5.0.0).** Charakter-IDs, Aliasse, mehrere Rollen pro Darsteller, mehrere Darsteller pro Rolle und ausdrückliche Zwilling-Gruppen. Maskierte/kostümierte Zuordnungen gelten ohne ausdrückliche Bestätigung als Schätzung.
 - **Mehr Stimmdaten (0.5.0.0).** Mehrere Original- und Synchronstimmen pro Rolle und Sprache werden passend zur aktiven Tonspur angezeigt. Fehlende Sprecher bleiben leer; keine Stimme wird geraten oder automatisch abgerufen.
 - **Optionale Metadaten.** TMDB ergänzt fehlende Besetzung, Rollen und Porträts nur zur Anzeige.
@@ -26,7 +27,7 @@ Das Plugin bietet eine Server-API und ein Jellyfin-Web-Playerskript (`src/Web/pl
 
 | App | Status | Hinweise |
 | --- | --- | --- |
-| Jellyfin Web 12.4 | Unterstützt, getestet | Benötigt `player.js`; Hover öffnet das Panel, Klick heftet es an. Version 0.5.0.0 ergänzt OSD-Schaltfläche und Player-Sheet mit Kapsel-Tabs. Der Standard-Player von 12.4 hat keine Info-/Chapters-/Queue-Tab-Leiste. |
+| Jellyfin Web 12.4 | Unterstützt, getestet | Benötigt `player.js`; Hover öffnet das Panel, Klick heftet es an. Version 0.5.0.0 ergänzt OSD-Schaltfläche und Player-Sheet mit Kapsel-Tabs; 0.5.1.0 verdichtet Sheet und Panel. Der Standard-Player von 12.4 hat keine Info-/Chapters-/Queue-Tab-Leiste. |
 | Jellyfin Android | Ungetestet; nicht integriert | Standard ist der native ExoPlayer; der Modus „Web player“ mit HTML5 ist nur eine Option. Native und externe Player erhalten keine X-Ray-Einblendung und bräuchten App-Code. |
 | Swiftfin | Nicht integriert | Der SwiftUI-Player besitzt bereits Supplement-Tabs **Info / Chapters / Queue**. Ein zusätzlicher Tab „In scene“ wäre eine Änderung an Swiftfin (PR/Fork), keine Server-Plugin-Injektion. Ungetestet. |
 | Streamyfin | Nicht integriert | Der React-Native-Player nutzt getrennte Overlays/Sheets, nicht diese Tab-Leiste. Braucht eine eigene App-Implementierung. |
@@ -38,7 +39,7 @@ Getestet ist nur Jellyfin Web 12.4. Die Trias Info/Chapters/Queue ist nur bei Sw
 
 ## Installation
 
-Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles veröffentlichtes Paket: **0.5.0.0**; siehe [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md). **0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie verfügbar.**
+Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **12.4**; Jellyfin 10.11 wird nicht unterstützt. Aktuelles veröffentlichtes Paket: **0.5.1.0**; siehe [Änderungsbericht 0.5.1.0](docs/Änderungsbericht-0.5.1.0.md). **0.5.0.0, 0.4.1.0, 0.4.0.0, 0.3.0.0 und 0.2.0.0 bleiben als Historie verfügbar.**
 
 1. Im Jellyfin-Dashboard **Plugins → Repositories** öffnen, diese URL eintragen und speichern:
 
@@ -46,7 +47,7 @@ Vorausgesetzt werden Jellyfin Server **12.4.0** mit .NET 10 und Jellyfin Web **1
    https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
    ```
 
-2. Den Plugin-Katalog öffnen, **Smart X-Ray 0.5.0.0** (oder die neueste im Repository angebotene Version) installieren und Jellyfin neu starten. Falls die neue Quelle nicht erscheint, nach dem Hinzufügen neu starten.
+2. Den Plugin-Katalog öffnen, **Smart X-Ray 0.5.1.0** (oder die neueste im Repository angebotene Version) installieren und Jellyfin neu starten. Falls die neue Quelle nicht erscheint, nach dem Hinzufügen neu starten.
 3. **Plugins → Smart X-Ray** öffnen, die Bibliotheken prüfen (standardmäßig sind alle enthalten), Funktionen aktivieren und speichern. Externer Abruf, lokale Bildanalyse, Gesichtsabgleich und TMDB sind anfangs aus.
 4. Das Panel in Jellyfin Web einbinden: `src/Web/player.js` aus dem installierten Plugin-Verzeichnis als `smart-xray.js` in das Jellyfin-Web-Verzeichnis kopieren und `<script defer src="smart-xray.js"></script>` vor `</body>` einfügen; alternativ über den separaten JavaScript Injector laden. Das Plugin verändert Jellyfin Web nicht selbst.
 5. Die optionale Gesichtserkennung braucht eine getrennt eingerichtete Python-Umgebung und Modelle; das Paket enthält die Worker-Skripte, aber keine Python-Umgebung und keine Modelle. Siehe [Gesichtserkennung](docs/Gesichter.md).
@@ -80,7 +81,7 @@ Jede Anleitung hat oben einen Sprachwechsel.
 | Einrichtung | [Manuelle Installation](INSTALL.md) · [Installer für Ubuntu/Debian](deploy/README.md) · [Plugin-Repository](repository/README.md) |
 | Clients und Nutzung | [In-Szene-Tab, Charaktere und Stimmen](docs/Szenen.md) · [Webplayer und Clients](docs/Web.md) · [Gesichtserkennung](docs/Gesichter.md) · [TMDB](docs/TMDB.md) · [Andere Schnittfassungen](docs/Analyse.md) · [Szenenkatalog](docs/Dienst.md) |
 | Referenz | [API](docs/API.md) · [Architektur](docs/Architektur.md) · [Messwerte](docs/Benchmarks.md) · [Vergleich](docs/Vergleich.md) |
-| Projekt | [Quellanalyse](docs/Bestand.md) · [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md) · [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) · [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) · [Installer-Tests](tests/installer/README.md) |
+| Projekt | [Quellanalyse](docs/Bestand.md) · [Änderungsbericht 0.5.1.0](docs/Änderungsbericht-0.5.1.0.md) · [Änderungsbericht 0.5.0.0](docs/Änderungsbericht-0.5.0.0.md) · [Änderungsbericht 0.4.1.0](docs/Änderungsbericht-0.4.1.0.md) · [Änderungsbericht 0.4.0.0](docs/Änderungsbericht-0.4.0.0.md) · [Installer-Tests](tests/installer/README.md) |
 
 ## Lizenz und Herkunft
 

@@ -396,7 +396,7 @@ function toggleHost(page) {
     return page.querySelector('.btnVideoOsdSettings').parentElement;
 }
 
-test('TMDB extras load portraits through the character image route, keep existing portrait paths and show attribution', async t => {
+test('TMDB extras load portraits through the character image route, keep existing portrait paths and show compact attribution', async t => {
     const { window, api, calls, panel, button } = player(t);
     window.URL.createObjectURL = () => 'blob:local';
     api.result = { ItemId: item, InScene: false, StartMs: 0, EndMs: 9000, Language: 'de', Tmdb: true,
@@ -421,7 +421,7 @@ test('TMDB extras load portraits through the character image route, keep existin
     assert.match(rows[1].textContent, /Gast/);
     assert.equal(rows[2].querySelector('img').src, 'https://jellyfin.invalid/media/Items/' + item + '/Images/Primary');
     assert.equal(rows[3].querySelector('img'), null);
-    const notes = panel.querySelectorAll('p.sxr-note');
+    const notes = panel.querySelectorAll('.sxr-tmdb-note');
     assert.equal(notes.length, 1);
     assert.equal(notes[0].className, 'sxr-note sxr-tmdb-note');
     assert.match(notes[0].textContent, /Besetzung und Bilder teilweise von TMDB\. Nicht von TMDB unterstützt oder zertifiziert\./);
@@ -442,6 +442,14 @@ test('TMDB extras load portraits through the character image route, keep existin
     assert.equal(logoLink.getAttribute('rel'), 'noopener noreferrer');
     assert.equal(notes[0].querySelectorAll('img').length, 1, 'the attribution contains no external images');
     assert.equal(panel.lastElementChild, notes[0], 'the attribution is shown below the cast');
+    const detail = notes[0].querySelector('.sxr-tmdb-detail');
+    assert.ok(detail, 'the full notices live in a collapsible detail');
+    assert.equal(detail.hidden, true, 'the long TMDB text is hidden by default');
+    assert.equal(notes[0].querySelector('.sxr-tmdb-info').getAttribute('aria-expanded'), 'false');
+    assert.equal(notes[0].querySelector('.sxr-tmdb-info').getAttribute('aria-controls'), detail.id);
+    notes[0].querySelector('.sxr-tmdb-info').click();
+    assert.equal(detail.hidden, false, 'the info control reveals the required notices');
+    assert.equal(notes[0].querySelector('.sxr-tmdb-info').getAttribute('aria-expanded'), 'true');
 });
 
 test('The TMDB attribution appears only when the result carries tmdb: true', async t => {
@@ -456,18 +464,19 @@ test('The TMDB attribution appears only when the result carries tmdb: true', asy
     video.currentTime = 5;
     video.dispatchEvent(new window.Event('seeked'));
     await flush();
-    let notes = panel.querySelectorAll('p.sxr-note');
+    let notes = panel.querySelectorAll('.sxr-tmdb-note');
     assert.equal(notes.length, 1);
     assert.match(notes[0].textContent, /Besetzung und Bilder teilweise von TMDB\. Nicht von TMDB unterstützt oder zertifiziert\./);
     assert.match(notes[0].textContent, /This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB\./);
     assert.ok(notes[0].querySelector('img.sxr-tmdb-logo[src^="data:image/svg+xml"]'));
     assert.equal(notes[0].querySelector('.sxr-tmdb-required').getAttribute('lang'), 'en');
+    assert.equal(notes[0].querySelector('.sxr-tmdb-detail').hidden, true, 'long attribution text stays collapsed by default');
     assert.match(panel.textContent, /Mit TMDB/);
     api.result = { ...api.result, Tmdb: false, StartMs: 9000, EndMs: 16000, Entries: [{ Name: 'Ohne TMDB', Key: 'jf-7' }] };
     video.currentTime = 10;
     video.dispatchEvent(new window.Event('seeked'));
     await flush();
-    notes = panel.querySelectorAll('p.sxr-note');
+    notes = panel.querySelectorAll('.sxr-tmdb-note');
     assert.equal(notes.length, 0, 'the attribution disappears when the result no longer uses TMDB data');
     assert.equal(panel.querySelectorAll('.sxr-tmdb-logo').length, 0, 'the TMDB logo disappears with the attribution');
     assert.equal(panel.querySelectorAll('.sxr-tmdb-note').length, 0);
@@ -1940,6 +1949,10 @@ test('Scene cards form a horizontal scroll-snap row with wheel/keyboard scrollin
     assert.match(css, /\.sxr-card-item\{[^}]*scroll-snap-align:start/);
     assert.match(css, /\.sxr-card-item\{[^}]*flex:0 0 auto/);
     assert.match(css, /\.sxr-card-media\{[^}]*aspect-ratio:2\/3/, 'portraits are vertical');
+    assert.match(css, /#sxr-sheet\{[^}]*width:min\(48rem,calc\(100vw - 1\.5rem\)\)/, 'the scene sheet is narrower than the former 66rem layout');
+    assert.match(css, /#sxr-sheet\{[^}]*font-size:\.9rem/, 'the scene sheet uses compact base typography');
+    assert.match(css, /\.sxr-card-item\{[^}]*width:clamp\(6\.75rem,11vw,8\.5rem\)/, 'cards are smaller than the former 12.5rem maximum');
+    assert.match(css, /#sxr-panel\{[^}]*width:min\(19rem,calc\(100vw - 2rem\)\)/, 'the hover panel is trimmed as well');
     assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\.sxr-cards\{[^}]*scroll-behavior:auto/);
     assert.match(css, /\.sxr-scene-toggle\[hidden\]\{display:none\}/);
     // touch targets and focus visibility

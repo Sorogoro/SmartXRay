@@ -2,7 +2,7 @@
 
 # In-Szene-Tab, Charaktere und Stimmen
 
-Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.0.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Version 0.5.0.0 ist über das Plugin-Repository verfügbar (Tag `v0.5.0.0`); 0.4.1.0 und ältere Versionen bleiben als Historie verfügbar. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
+Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.1.0** mit dem Player-Tab **In dieser Szene**, mehrsprachigen Original- und Synchronstimmen, maskierten Charakteren, Mehrfachrollen und Zwillingen. Version 0.5.1.0 ist über das Plugin-Repository verfügbar (Tag `v0.5.1.0`); 0.5.0.0 und ältere Versionen bleiben als Historie verfügbar. Die bestehende Datenbank und bestehende `smart-xray/1`-Dokumente bleiben nutzbar.
 
 ## 1. Player-Integration und Clientstatus
 
@@ -11,11 +11,11 @@ Diese Seite beschreibt die veröffentlichte Smart-X-Ray-Version **0.5.0.0** mit 
 `src/Web/player.js` ergänzt den HTML5-Player von Jellyfin Web um ein Player-Sheet mit einer Kapsel-Tab-Leiste:
 
 - **In dieser Szene** (englisch: **In scene**; die Beschriftung der Oberfläche bleibt derzeit deutsch) zeigt die zur aktuellen Wiedergabeposition gehörenden Darsteller als horizontale, scrollbare Karten mit Porträt, Schauspielername, Rollenname, Charakterhinweisen und – sofern belegt – Original- und Synchronstimmen.
-- **X-Ray** zeigt die bisherige vertikale Listenansicht mit Quellen, Schätzungen und TMDB-Hinweis.
+- **X-Ray** zeigt die bisherige vertikale Listenansicht mit Quellen, Schätzungen und kompakter TMDB-Kennzeichnung. Der vollständige Pflichttext bleibt im Admin-Bereich und über die Info-Schaltfläche der Kennzeichnung erreichbar.
 - Das bisherige X-Ray-Hover- und Pin-Verhalten bleibt als alternative Darstellung erhalten.
 - Die Karten aktualisieren sich während der Wiedergabe anhand der Position, reagieren auf Sprünge und Audiospurwechsel und laden nur, solange der Player-Bereich sichtbar ist. Es gelten die bisherigen 6-Sekunden- und Race-Schutzregeln.
 - Maus, Touch und Tastatur werden unterstützt: Scrollen/Wischen, Fokus auf Karten, Enter/Leertaste für Details, Pfeiltasten/Pos/Ende in der Tab-Leiste und Escape zum Schließen mit Fokusrückgabe. Es gibt sichtbare Fokusringe, mindestens 44 px große Touch-Ziele und eine Reduzierung von Animationen bei `prefers-reduced-motion`.
-- Auf schmalen oder niedrigen Anzeigen wird das Sheet als unteres Blatt dargestellt. Die Karten bleiben horizontal; der Inhalt wird nicht in eine Desktop-Tabelle umgebaut.
+- Seit 0.5.1.0 ist das Sheet kompakter (maximal 48 rem breit, 62 vh hoch, Karten 6,75–8,5 rem); das Hover-Panel nutzt 19 rem Breite und kleinere Porträts. Auf schmalen oder niedrigen Anzeigen wird das Sheet als unteres Blatt dargestellt. Die Karten bleiben horizontal; der Inhalt wird nicht in eine Desktop-Tabelle umgebaut.
 
 Der Player erkennt zusätzlich einen vorhandenen Host-Tablist-Adapter: Wenn ein Player tatsächlich eine `role="tablist"` mit passenden Player-Bereichen bereitstellt, kann ein Tab dort eingehängt werden. Jellyfin Web 12.4 besitzt eine solche Leiste nicht. Dort öffnet die zusätzliche Schaltfläche in der OSD-Leiste das Player-Sheet mit eigener Tab-Leiste. Damit wird kein vorhandener Bereich „Info“, „Chapters“ oder „Queue“ ersetzt oder nachgebaut.
 
