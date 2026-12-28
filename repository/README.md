@@ -14,6 +14,8 @@ Dieser Ordner stellt das Smart-X-Ray-Plugin als Jellyfin-Plugin-Repository berei
 
 Die URL zeigt auf das Manifest dieses Repositorys. Ein Git-Repository-Link oder ein Commit-Link funktioniert in Jellyfin nicht; Jellyfin erwartet die JSON-Manifestdatei.
 
+Hinweis: In Jellyfin 12.4 kann es nötig sein, den Server nach dem Hinzufügen oder Ändern der Repository-URL einmal neu zu starten, bevor der Plugin-Katalog die neue Quelle lädt. Nach der eigentlichen Plugin-Installation ist ein Neustart zum Aktivieren des Plugins erforderlich. Die Installation wurde mit einer frischen Jellyfin-12.4.0-Instanz geprüft: Das Manifest wurde geladen, das ZIP mit der MD5-Prüfsumme geprüft, entpackt und das Plugin nach dem Neustart als **Smart X-Ray 0.2.0.0 · Active** geladen.
+
 ## Inhalt
 
 - `manifest.json` – Jellyfin-Plugin-Katalog mit Plugin-ID, Version, Ziel-ABI `12.4.0.0`, Download-URL und MD5-Prüfsumme.
