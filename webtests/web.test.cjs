@@ -1953,6 +1953,7 @@ test('Scene cards form a horizontal scroll-snap row with wheel/keyboard scrollin
     assert.match(css, /#sxr-sheet\{[^}]*font-size:\.9rem/, 'the scene sheet uses compact base typography');
     assert.match(css, /\.sxr-card-item\{[^}]*width:clamp\(6\.75rem,11vw,8\.5rem\)/, 'cards are smaller than the former 12.5rem maximum');
     assert.match(css, /#sxr-panel\{[^}]*width:min\(19rem,calc\(100vw - 2rem\)\)/, 'the hover panel is trimmed as well');
+    assert.match(css, /#sxr-panel \.sxr-tmdb-logo,#sxr-sheet \.sxr-tmdb-logo,\.sxr-host-panel \.sxr-tmdb-logo\{[^}]*position:static[^}]*width:auto[^}]*height:1\.05em/, 'the global panel image rule cannot stretch the small TMDB logo over the panel');
     assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\.sxr-cards\{[^}]*scroll-behavior:auto/);
     assert.match(css, /\.sxr-scene-toggle\[hidden\]\{display:none\}/);
     // touch targets and focus visibility

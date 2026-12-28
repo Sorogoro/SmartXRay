@@ -118,7 +118,7 @@
     #sxr-sheet .sxr-list .sxr-estimate{display:block;color:#ffdc91;font-size:.76em;margin-top:.18em}
     #sxr-sheet .sxr-list .sxr-voice{display:block;color:#99eaff;font-size:.82em;margin-top:.1em}
     .sxr-tmdb-note{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}
-    .sxr-tmdb-logo{display:inline-block;width:auto;height:1.05em;object-fit:contain;vertical-align:-.15em;flex:none}
+    #sxr-panel .sxr-tmdb-logo,#sxr-sheet .sxr-tmdb-logo,.sxr-host-panel .sxr-tmdb-logo{position:static;inset:auto;display:inline-block;width:auto;height:1.05em;object-fit:contain;vertical-align:-.15em;flex:none}
     .sxr-tmdb-link{display:inline-flex;align-items:center;color:inherit;text-decoration:none;flex:none}
     .sxr-tmdb-info{appearance:none;border:0;background:#ffffff14;color:#c5d0df;font:inherit;font-style:normal;font-weight:700;
       line-height:1;cursor:pointer;width:1.55rem;height:1.55rem;border-radius:50%;padding:0;flex:none}

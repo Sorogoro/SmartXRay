@@ -13,8 +13,8 @@
         "changelog": "Kompaktere Player-Anzeige: In-Szene-Sheet maximal 48 rem breit und 62 vh hoch, kleinere Karten (6,75–8,5 rem), kompakteres Hover-Panel (19 rem) und verdichtete X-Ray-Liste; Tab- und Schließen-Ziele bleiben mindestens 44 px hoch. TMDB-Attribution im Player jetzt als unverändertes Logo mit Info-Schaltfläche; englischer Pflichttext und deutscher Hinweis aufklappbar, vollständiger Pflichttext weiterhin dauerhaft unter Quellen und Lizenzen. Keine Änderung an Szenen-, Gesichts- oder TMDB-Logik: Eine importierte Szenen-Zeitachse hat Vorrang; maskierte Figuren müssen dort ausdrücklich belegt sein, die Gesichtserkennung leitet sie nicht aus einem Kostüm ab. Tests: 123/123 .NET mit optionalen Fixtures, 45/45 DOM, 14/14 Python-Worker; Installer unverändert.",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.5.1.0.zip",
-        "checksum": "10cf48a7480a1035cc0764489475d5d0",
-        "timestamp": "2026-12-28T20:30:05Z"
+        "checksum": "d7b461f253e6a8a180409a9584179f96",
+        "timestamp": "2026-12-28T20:45:29Z"
       },
       {
         "version": "0.5.0.0",

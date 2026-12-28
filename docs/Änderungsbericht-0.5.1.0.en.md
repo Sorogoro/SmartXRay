@@ -38,6 +38,8 @@ An automatic, reliable “mask → performer” mapping is therefore not part of
 
 The player mark is now a compact `div.sxr-note.sxr-tmdb-note` with a logo link and an info control (`aria-expanded`, `aria-controls`). The detail texts are `hidden` by default and expand/collapse on click. The admin section **Quellen und Lizenzen** is unchanged and permanently shows the complete mandatory text. [TMDB.en.md](TMDB.en.md) and [Web.en.md](Web.en.md) describe this presentation and explicitly note the remaining attribution risk for the player and third-party clients.
 
+The browser check after installation revealed a CSS specificity collision: the general rule `#sxr-panel img` stretched the new small TMDB logo across the entire panel. A more specific rule for `.sxr-tmdb-logo` in the panel, sheet, and host panel fixes this; an additional DOM test assertion checks the rule.
+
 ### 3. Tests
 
 The DOM tests check the compact sheet size, smaller card width, and compact panel. The TMDB tests check that the long notice is invisible by default, that the info control expands it, that the mandatory text with `lang="en"` remains available, and that the mark still appears only when `tmdb: true`. The number of DOM tests remains 45.
@@ -51,7 +53,7 @@ The DOM tests check the compact sheet size, smaller card width, and compact pane
 | Python face worker | **14/14 offline/protocol tests passed** (unchanged; optional model inference tests not run separately) |
 | Installer checks without a real Jellyfin | **8/8 passed** (5× `bash -n`, 160 helper checks, 473 sandbox checks; real Jellyfin test not run in this pass) |
 | Release solution build | **0 errors** |
-| Real browser | After installation, the compact sheet, compact panel, and TMDB info control were checked in Jellyfin Web 12.4 with real video. |
+| Real browser | After installation, the compact sheet and compact panel were checked in Jellyfin Web 12.4 with real video; the TMDB mark is visible without the long text. The expand/collapse behaviour is covered by DOM tests. |
 
 **Not tested / open:**
 

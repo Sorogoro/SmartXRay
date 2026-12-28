@@ -255,11 +255,11 @@ Exit-Codes: `0` ok · `2` Verwendung · `3` Vorprüfung/nicht unterstützt ·
    **TMDB-Besetzung und -Porträts ergänzen (nur Anzeige)** aktivieren und
    speichern. Die TMDB-API-Bedingungen (u. a. keine ML-/KI-Nutzung und keine
    Standardfreigabe dafür, Attribution, Cache-Grenze, kommerzielle Nutzung) trägt
-   der Betreiber. Dashboard und Player zeigen die TMDB-Attribution; die
-   dauerhaft sichtbare Attribution ist derzeit nur im Admin-Bereich umgesetzt.
-   API-Clients, die TMDB-Daten anzeigen, müssen Logo und Pflichttext selbst
-   dauerhaft sichtbar einbinden; das bleibt ein Risiko für Player und
-   Drittclients.
+   der Betreiber. Das Dashboard zeigt Logo und Pflichttext dauerhaft; bei
+   TMDB-Inhalten zeigt der Player eine kompakte Kennzeichnung aus Logo und
+   Info-Schaltfläche, die den Pflichttext aufklappt. API-Clients, die
+   TMDB-Daten anzeigen, müssen Logo und Pflichttext selbst dauerhaft sichtbar
+   einbinden; das bleibt ein Risiko für Player und Drittclients.
 6. **TMDB-Gesichtsreferenzen nur nach ausdrücklicher schriftlicher
    Sondervereinbarung.** Zusätzlich zur Anzeige kann TMDB als Referenzquelle
    genutzt werden, wenn eine ausdrückliche schriftliche Sondervereinbarung mit

@@ -38,6 +38,8 @@ Eine automatische, verlässliche Zuordnung „Maske → Darsteller“ ist daher 
 
 Die Player-Kennzeichnung ist jetzt ein kompaktes `div.sxr-note.sxr-tmdb-note` mit Logo-Link und einer Info-Schaltfläche (`aria-expanded`, `aria-controls`). Die Detailtexte sind standardmäßig `hidden` und werden per Klick ein- und ausgeklappt. Die Verwaltung unter **Quellen und Lizenzen** bleibt unverändert und zeigt den vollständigen Pflichttext dauerhaft. Die Dokumentation in [TMDB.md](TMDB.md) und [Web.md](Web.md) beschreibt diese Darstellung und nennt ausdrücklich das verbleibende Attributionsrisiko für Player und Drittclients.
 
+Bei der Browserprüfung nach der Installation fiel eine CSS-Spezifitätskollision auf: Die allgemeine Regel `#sxr-panel img` streckte das neue kleine TMDB-Logo auf die gesamte Panelgröße. Die spezifischere Regel für `.sxr-tmdb-logo` in Panel, Sheet und Host-Panel behebt das; eine zusätzliche DOM-Testzusicherung prüft diese Regel.
+
 ### 3. Tests
 
 Die DOM-Tests prüfen die kompakte Größe des Sheets, die kleinere Kartenbreite und das kompaktere Panel. Die TMDB-Tests prüfen, dass die lange Meldung standardmäßig unsichtbar ist, die Info-Schaltfläche sie aufklappt, der Pflichttext mit `lang="en"` erhalten bleibt und die Kennzeichnung weiterhin nur bei `tmdb: true` erscheint. Die Zahl der DOM-Tests bleibt 45.
@@ -51,7 +53,7 @@ Die DOM-Tests prüfen die kompakte Größe des Sheets, die kleinere Kartenbreite
 | Python-Face-Worker | **14/14 Offline-/Protokolltests bestanden** (unverändert; optionale Modellinferenztests nicht separat ausgeführt) |
 | Installer-Prüfungen ohne echtes Jellyfin | **8/8 bestanden** (5× `bash -n`, 160 Helfer-Checks, 473 Sandbox-Checks; realer Jellyfin-Test nicht in diesem Lauf) |
 | Solution-Build Release | **0 Fehler** |
-| Echter Browser | Das kompakte Sheet, das kompakte Panel und die TMDB-Info-Schaltfläche wurden nach der Installation in Jellyfin Web 12.4 mit echtem Video geprüft. |
+| Echter Browser | Das kompakte Sheet und das kompakte Panel wurden nach der Installation in Jellyfin Web 12.4 mit echtem Video geprüft; die TMDB-Kennzeichnung ist ohne Langtext sichtbar. Das Aufklapp-Verhalten ist durch die DOM-Tests abgesichert. |
 
 **Nicht geprüft / offen:**
 
