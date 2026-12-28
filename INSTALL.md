@@ -1,3 +1,5 @@
+[English](INSTALL.en.md) · **Deutsch** · [Zur Startseite](README.de.md)
+
 # Smart X-Ray 0.4.0.0 auf Ubuntu installieren
 
 **Zielversion ist Jellyfin Server 12.4.0 mit Jellyfin Web 12.4 und .NET 10.** Für Jellyfin 10.11 ist das Paket ungeeignet. Das Plugin nutzt die vom Server mitgelieferten Bibliotheken für SQLite. Für die Installation ist kein SDK nötig. Die lokale Bildanalyse für den Szenenabgleich benötigt Jellyfins FFmpeg und ist standardmäßig aus. Die optionale lokale Gesichtserkennung benötigt einen getrennt eingerichteten Python-Worker mit OpenCV und zwei Modelldateien; sie ist ebenfalls standardmäßig aus. Die vollständige Einrichtung steht in [Gesichter.md](docs/Gesichter.md). Die optionale TMDB-Anzeige ist standardmäßig aus, benötigt einen serverseitigen Schlüssel und liefert nur Besetzung und Porträts; siehe [TMDB.md](docs/TMDB.md). TMDB-Gesichtsreferenzen sind eine davon getrennte, ebenfalls standardmäßig ausgeschaltete Quelle; sie erfordern eine ausdrückliche schriftliche TMDB-Freigabe und die Serverumgebungsvariable `SMARTXRAY_TMDB_FACE_REFERENCES=1`.
@@ -12,17 +14,21 @@ Für einen nativen Jellyfin-Server mit systemd kann [`deploy/install.sh`](deploy
 
 Voraussetzungen, Optionen wie `--dry-run`, Rückbau und Testgrenzen stehen in [deploy/README.md](deploy/README.md). Der Installer liest den Admin-Benutzernamen sichtbar und das Passwort verdeckt (ohne Echo) über `/dev/tty`; es gibt keine Passwort-, Token- oder Schlüsselargumente.
 
-Nach Veröffentlichung des Release-Tags `v0.4.0.0`:
+Der Installer wird über den Tag `v0.4.0.0` bereitgestellt. Zum Prüfen und Ausführen:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh | sudo bash
+curl -fsSL -o /tmp/smartxray-install.sh \
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh
+less /tmp/smartxray-install.sh
+sudo bash /tmp/smartxray-install.sh --dry-run
+sudo bash /tmp/smartxray-install.sh
 ```
 
-Die URL setzt den Tag `v0.4.0.0` voraus. Wer das Skript vor der Ausführung prüfen möchte, lädt es herunter, sieht es durch und startet zuerst `sudo bash /tmp/smartxray-install.sh --dry-run`; die Befehle stehen in [deploy/README.md](deploy/README.md#ein-befehl).
+Der Tag pinnt das Installerskript; die Plugin-Version kommt aus dem Manifest. Mit `--plugin-version 0.4.0.0` lässt sich die Version festlegen. Weitere Schritte und Optionen stehen in [deploy/README.md](deploy/README.md#installer-herunterladen-und-ausführen). Das Skript nicht direkt per Pipe an eine Shell übergeben.
 
 ## Manuelle Installation aus dem Repository-Paket
 
-Das Paket `SmartXRay-0.4.0.0.zip` wird mit dem Release `v0.4.0.0` im Jellyfin-Plugin-Repository neben `manifest.json`, `SHA256SUMS` und den bisherigen Versionen veröffentlicht; Manifest und Katalog baut der Release-Verantwortliche. Bis zur Veröffentlichung ist im Repository noch 0.3.0.0 die aktuelle Version; 0.3.0.0 und 0.2.0.0 bleiben danach als Historie erhalten. Die Dateien liegen an der Archivwurzel; das ZIP enthält keinen übergeordneten Plugin-Ordner. Lade ZIP und `SHA256SUMS` aus dem Repository-Verzeichnis herunter und prüfe die SHA-256-Summe. Die MD5-Prüfsumme im Manifest verwendet Jellyfin bei der Installation über den Plugin-Katalog.
+Das Paket `SmartXRay-0.4.0.0.zip` ist im Jellyfin-Plugin-Repository neben `manifest.json`, `SHA256SUMS` und den bisherigen Versionen verfügbar; das Manifest führt 0.4.0.0 als aktuelle Version, 0.3.0.0 und 0.2.0.0 bleiben als Historie. Die Dateien liegen an der Archivwurzel; das ZIP enthält keinen übergeordneten Plugin-Ordner. Lade ZIP und `SHA256SUMS` aus dem Repository-Verzeichnis herunter und prüfe die SHA-256-Summe. Die MD5-Prüfsumme im Manifest verwendet Jellyfin bei der Installation über den Plugin-Katalog.
 
 1. Serverversion über das Dashboard oder `dpkg-query -W jellyfin-server` prüfen. Das ZIP herunterladen und die SHA-256-Summe prüfen.
 2. **Vor dem Upgrade sichern:** Jellyfin stoppen und den Datenordner (insbesondere `<DataPath>/smart-xray/`) sowie die Plugin-Konfiguration sichern. Die Datenbankmigration ist additiv, ein Rückbau auf 0.3.0.0 nach der Migration ist aber nicht als unterstützter Weg geprüft.

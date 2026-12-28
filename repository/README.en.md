@@ -1,0 +1,65 @@
+**English** · [Deutsch](README.md) · [Back to README](../README.md)
+
+# Jellyfin plugin repository
+
+This folder provides the Smart X-Ray plugin as a Jellyfin plugin repository. The actual source code development takes place in the rest of the repository; only the artifacts provided for Jellyfin 12.4 are located here.
+
+**Current state:** `v0.4.0.0` is available through the plugin repository. The manifest lists **0.4.0.0 as the current version**; **0.3.0.0 and 0.2.0.0 remain as history**. The tag `v0.4.0.0` marks this state.
+
+## Adding in Jellyfin
+
+1. As an administrator in the Jellyfin dashboard, open **Plugins → Repositories**.
+2. Enter this as the repository URL:
+
+   `https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json`
+
+3. Save it and search the plugin catalog for **Smart X-Ray**.
+4. Install **Smart X-Ray 0.4.0.0** and restart Jellyfin if the dashboard asks you to.
+
+The URL points to the manifest in this repository. A Git repository link or a commit link does not work in Jellyfin; Jellyfin expects the JSON manifest file.
+
+Note: In Jellyfin 12.4, it may be necessary to restart the server once after adding or changing the repository URL before the plugin catalog loads the new source. After the plugin installation, a restart is required to activate the plugin. The repository installation was tested with a fresh Jellyfin 12.4.0 instance (manifest loaded, ZIP verified against its MD5 checksum, extracted, and the plugin loaded as **Active** after the restart). For 0.4.0.0, the manifest MD5 and SHA-256 checksums match; a separate final catalog test is not documented.
+
+The manifest lists **0.4.0.0 as the current version**; **0.3.0.0 and 0.2.0.0 are retained as older versions**. Jellyfin selects based on version and target ABI.
+
+The English guides are maintained in the source repository; the plugin ZIP contains the German guides.
+
+## Contents
+
+- `manifest.json` – Jellyfin plugin catalog with plugin ID, versions, target ABI `12.4.0.0`, download URLs, and MD5 checksums. **0.4.0.0** is current; 0.3.0.0 and 0.2.0.0 are the previous versions.
+- `SmartXRay-0.4.0.0.zip` – plugin package (DLL, `meta.json`, icon, web player script, documentation, and Python worker). The DLL is located directly at the archive root for the Jellyfin installer.
+- `SmartXRay-0.3.0.0.zip`, `SmartXRay-0.2.0.0.zip` – previous versions for history, provided they are offered in the manifest.
+- `SHA256SUMS` – additional SHA-256 checksums for the files located here.
+
+The brand image is located in the repository root in two versions: `icon.png` (square, 1024 × 1024) and `logo.png` (16:9, 1024 × 576). `logo.png` is used in the GitHub README, as the Jellyfin bitmap in the package, and in `imageUrl`. Both show the same motif; the 16:9 version takes into account the cropping with which Jellyfin displays plugin images.
+
+**Face recognition.** It is optional and off by default. The plugin package contains the worker and the setup scripts, but no Python environment and no models. Since 0.4.0.0, it uses reference images from several sources: by default Jellyfin portraits and the legacy cache (provenance unverified, can be switched off), plus admin uploads with rights confirmation and – only with explicit written TMDB permission and `SMARTXRAY_TMDB_FACE_REFERENCES=1` set – TMDB portraits. Up to 8 references are stored per identity; per analysis, up to 64 reference images from up to 64 actors are used. Setup is described in [docs/Gesichter.en.md](../docs/Gesichter.en.md) in the source folder and in `docs/Gesichter.md` in the installed plugin folder.
+
+**TMDB.** The optional TMDB display is off by default. It supplements display cast and portraits only, supplies no scene times, and never uses display portraits as a face reference. The TMDB face reference source is a separate path, switched off by default; the TMDB API terms prohibit ML/AI use, and the written TMDB permission is self-attested. The operator needs their own key and bears attribution and usage obligations; details are in [docs/TMDB.en.md](../docs/TMDB.en.md) in the source repository and in `docs/TMDB.md` in the installed plugin folder. In the dashboard, **Quellen und Lizenzen** (Sources and licenses) shows the TMDB logo and the mandatory text; for TMDB content, the player shows the logo and mandatory text.
+
+## Installer
+
+For native Ubuntu/Debian installations with systemd, [`deploy/install.sh`](../deploy/install.sh) is available. The installer adds this repository, installs the current version through the Jellyfin API, sets up optional face recognition, and checks the service. It enables neither face recognition nor reference sources, sets no TMDB key, and does not set `SMARTXRAY_TMDB_FACE_REFERENCES`.
+
+The installer is available through tag `v0.4.0.0`:
+
+```bash
+curl -fsSL -o /tmp/smartxray-install.sh \
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh
+less /tmp/smartxray-install.sh
+sudo bash /tmp/smartxray-install.sh --dry-run
+sudo bash /tmp/smartxray-install.sh
+```
+
+The tag pins the installer script; the plugin version comes from the manifest. To pin the installed plugin version, use `--plugin-version 0.4.0.0`. Options, rollback, and test limits are described in [the installer guide](../deploy/README.en.md). The installer is unchanged from 0.3.0.0 and selects the newest compatible version from the manifest unless a version is pinned. It is the alternative to manual selection in the Jellyfin plugin catalog; both paths install the same repository package.
+
+## Updating
+
+For a new version:
+
+1. Build the plugin release and check the fixed version in `Directory.Build.props` as well as the plugin DLL.
+2. Create a new package `SmartXRay-<Version>.zip` with the DLL, `meta.json`, `logo.png`, and the accompanying files at the archive root. The `meta.json` must contain the matching version and `targetAbi`.
+3. Create a new entry in `manifest.json` under `versions`; `checksum` is the MD5 sum of the ZIP. Jellyfin supports only MD5 at this point. Older entries can remain as history; the current version is authoritative.
+4. Update the package, manifest, icon, and checksums and commit them together.
+
+The MD5 checksum in the manifest is the integrity check enforced by Jellyfin. The additional SHA-256 values in `SHA256SUMS` serve as an independent check.

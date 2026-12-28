@@ -1,3 +1,5 @@
+[English](README.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Smart X-Ray 0.4.0.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
 
 `deploy/install.sh` installiert Smart X-Ray (Zielversion 0.4.0.0) auf einem **nativen**
@@ -58,37 +60,27 @@ erfolgt danach manuell im Dashboard (siehe „Nächste Schritte“). Die
 Datenbankmigration auf `face_references`/`user_version=4` erledigt das Plugin
 beim Start; vor einem Upgrade sichern.
 
-## Ein-Befehl
+## Installer herunterladen und ausführen
 
-Voraussetzung ist der veröffentlichte Release-Tag `v0.4.0.0`. Er wird mit dem
-Release erstellt; erst danach ist die folgende Tag-URL gültig. Ein Commit-Pin
-auf `main` bleibt nur ein Ausweichweg, solange kein Tag verfügbar ist.
+Der Installer wird über den Tag `v0.4.0.0` bereitgestellt. Der Tag pinnt das
+Installerskript, nicht die Paketversion: Manifest und ZIP werden aus `main`
+geladen; ohne `--plugin-version` installiert der Installer die neueste
+kompatible Version.
 
 ```bash
-# Empfohlen: herunterladen, prüfen, ansehen, dann ausführen
 curl -fsSL -o /tmp/smartxray-install.sh \
   https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh
-# optional: SHA-256 gegen eine separat vertrauenswürdig bekannte Prüfsumme vergleichen
 less /tmp/smartxray-install.sh
 sudo bash /tmp/smartxray-install.sh --dry-run   # Trockenlauf (nur lesend)
 sudo bash /tmp/smartxray-install.sh
 ```
 
-Pipe-Variante (das Skript liest den Benutzernamen sichtbar und das Passwort
-verdeckt von `/dev/tty`, nicht aus der Pipe):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh | sudo bash
-```
-
-Ohne Root scheitert der Lauf mit Exit-Code 3. Der Installer ist als
+Das Skript nicht direkt per Pipe an eine Shell übergeben. Für einen
+reproduzierbaren Lauf `--plugin-version 0.4.0.0` setzen und die
+ZIP-Prüfsumme prüfen. Ohne Root scheitert der Lauf mit Exit-Code 3. Der Installer ist als
 **einzelne, in sich geschlossene Bash-Datei** gebaut (der Jellyfin-API-Helfer ist
 als Python-Heredoc eingebettet); es müssen keine weiteren Dateien geladen
 werden. `--help` zeigt alle Optionen.
-
-> Der Tag `v0.4.0.0` ist der vorgesehene unveränderliche Anker für
-> reproduzierbare Läufe und Prüfsummen. Ein Commit-Pin auf `main` ist nur ein
-> Ausweichweg, solange der Tag nicht veröffentlicht ist.
 
 ## Voraussetzungen
 
@@ -264,7 +256,7 @@ Exit-Codes: `0` ok · `2` Verwendung · `3` Vorprüfung/nicht unterstützt ·
 ## Fehlerbehebung
 
 - `sudo journalctl -u jellyfin -n 150 --no-pager`, `systemctl status jellyfin`.
-- `systemctl show jellyfin -p Environment` und `systemctl cat jellyfin`.
+- `systemctl cat jellyfin` prüfen und die Wirkung von `SMARTXRAY_FACE_HOME` im Dashboard kontrollieren; keine vollständige Dienstumgebung mit Schlüsselwerten ausgeben.
 - Rechte: `sudo -u jellyfin test -x /opt/smart-xray/face/venv/bin/python` und
   `test -r /opt/smart-xray/face/models/face_detection_yunet_2023mar.onnx`.
 - Repository/Installation: Jellyfin 12.4 vorausgesetzt; der **Jellyfin-Prozess**
@@ -292,13 +284,13 @@ komplette Bash-Orchestrierung in einer Git-Bash-Sandbox mit gestubbten
 Systembefehlen (u. a. Idempotenz, Dry-Run, falsches Passwort, Docker-Abbruch,
 `--skip-face`, Drop-in-Konflikt, `--no-restart`-Abbruch vor
 Repository-Änderung, ungültiges `--python`, TMDb-Nein/Ja ohne Wertausgabe).
-**Der reale Installer-Test gegen das Repository folgt nach der
-Veröffentlichung**; die Testbeschreibung und der letzte Lauf stehen in
+**Ein realer Installer-Test gegen das Repository ist nicht dokumentiert**;
+die Testbeschreibung und der letzte Lauf stehen in
 [`tests/installer/README.md`](../tests/installer/README.md).
 
 **Nicht getestet:** ein echter Ubuntu-/systemd-Lauf als root mit echtem
 Jellyfin-Paket, echtem `setup.sh` (Wheel-/Modelldownload, venv unter Linux),
 `runuser`/Rechteprüfung auf Linux, echter `systemctl`-Drop-in und Neustart.
-Diese Grenzen sind in `tests/installer/README.md` aufgeführt und müssen vor
-einer Veröffentlichung auf einer Ubuntu-VM (22.04/24.04) nachgeholt werden.
+Diese Grenzen sind in `tests/installer/README.md` aufgeführt und sollten für
+künftige Veröffentlichungen auf einer Ubuntu-VM (22.04/24.04) nachgeholt werden.
 Docker ist nicht Teil von v1.

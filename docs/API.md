@@ -1,3 +1,5 @@
+[English](API.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Smart X-Ray API 1
 
 Alle Plugin-Routen liegen unter der konfigurierten Jellyfin-Basis-URL. Die Beispiele verwenden relative Pfade. Authentifizierung über die bestehende Jellyfin-Gerätesitzung mit `Authorization: MediaBrowser Client="…", Device="…", DeviceId="…", Version="…", Token="…"`. Browser verwenden den vorhandenen `ApiClient`. Niemals das zentrale API-Token oder Benutzerzugangsdaten in eine URL schreiben.

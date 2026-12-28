@@ -1,3 +1,5 @@
+[English](Dienst.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Optionaler Szenenkatalog für mehrere Server
 
 Der [Referenzdienst](../service/Program.cs) ist eine separate, nur lesende ASP.NET-Core-Anwendung. Er enthält keine fremden Szenendaten. Der Betreiber legt die freigegebenen Zeitachsen im Dateisystem ab. Für einen einzelnen Jellyfin-Server genügen in der Regel der lokale Import und die SQLite-Datenbank. Bei ausgeschalteter externer Quelle entfällt dieser Dienst vollständig.

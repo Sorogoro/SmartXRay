@@ -1,3 +1,5 @@
+[English](TMDB.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # TMDB-Besetzung und -Porträts (Anzeige und optionale Gesichtsreferenzen)
 
 Smart X-Ray kann seit 0.3.0.0 optional fehlende Besetzungsangaben und Porträts für Filme und Serienfolgen aus TMDB ergänzen. Die Funktion ist **standardmäßig aus**, benötigt einen vom Betreiber selbst bereitgestellten TMDB-Schlüssel und ist für die Anzeige bestimmt: Sie liefert keine Szenenzeiten.
@@ -12,7 +14,7 @@ Die Ergänzung ist eine Anzeige-Hilfe, keine geprüfte Szenenzuordnung. Ob und w
 - **Nur fehlende Personen.** Zusätzliche Einträge entstehen nur, wenn der normalisierte Name nicht bereits in der lokalen Jellyfin-Besetzung oder in einer importierten Zeitachse vorkommt. Ein bereits vorhandener Eintrag wird nicht um ein TMDB-Bild ergänzt. Bei gleichem normalisierten Namen und gleicher Rolle oder bei einem Schlüsselkonflikt wird der TMDB-Eintrag ausgelassen.
 - **Ein Eintrag pro Person, höchstens 100.** Doppelte TMDB-Personen-IDs werden zusammengeführt. Eine einzelne Antwort enthält höchstens 100 zusätzliche Einträge. Ungültige Namen, Rollen, Profile oder Bestellwerte werden verworfen.
 - **Nur im View-Layer.** TMDB-Anzeigedaten werden erst beim Aufbau der Anzeigeansicht ergänzt. `Media.Cast` bleibt die lokale Jellyfin-Besetzung; `media.credits` in SQLite wird nicht verändert. Die Zusatzeinträge haben den Schlüssel `tm-<tmdbPersonId>-<roleHash>`, `imageId: null` und `characterImageId: "tmdb"`.
-- **Keine Szenenzeiten.** TMDB liefert nur Besetzung, Rollen und relative Profilpfade. Szenen, Auftrittszeiten, Stimmen und Sprachrollen kommen weiterhin ausschließlich aus importierten Zeitachsen, lokaler Gesichtserkennung oder manuellen Korrekturen. TMDB verbessert die Szenengenauigkeit nicht.
+- **Keine Szenenzeiten.** TMDB liefert nur Besetzung, Rollen und relative Profilpfade. Szenen stammen aus importierten Zeitachsen; Auftrittszeiten können zusätzlich aus lokaler Gesichtserkennung stammen. Stimmen und Sprachrollen kommen ausschließlich aus importierten Zeitachsen oder manuellen Korrekturen. TMDB verbessert die Szenengenauigkeit nicht.
 - **Anzeige-Porträts nie als Referenz.** Die TMDB-Anzeige-Porträts (`w185` unter `<DataPath>/smart-xray/tmdb/portraits/`) und die Credits in `tmdb_cache` werden **nicht** als Gesichtsreferenz, nicht als Einbettungsgrundlage und nicht als Ersatz für lokale Porträts verwendet. Für Gesichtsreferenzen gibt es einen eigenen, nur auf ausdrückliche Admin-Anfrage befüllten Speicher (siehe unten).
 - **TMDB liefert keine Gesichtsreferenzen an die Anzeige.** Die optionale TMDB-Referenzquelle (unten) ist kein Bestandteil der Anzeige und ändert weder `Media.Cast` noch Anzeige-Porträts. TMDB-Zusatzpersonen können als geschätzte Gesichtstreffer erscheinen; das ist getrennt von der Anzeige-Anreicherung.
 - **Kein Vollscan.** Es gibt keine TMDB-eigene Warteschlange und keinen Bibliotheksscan. Vorhandene Worker-Jobs rufen TMDB für geöffnete oder gespielte Titel auf; siehe [Wann TMDB abgefragt wird](#wann-tmdb-abgefragt-wird).
@@ -68,7 +70,7 @@ Weitere Pflichten des Betreibers:
 Der Schlüssel wird ausschließlich serverseitig aufgelöst. Die Reihenfolge ist fest:
 
 1. `SMARTXRAY_TMDB_TOKEN`: TMDB-v4-Bearer-Token (Länge 20–2048, nur ASCII-Buchstaben, Ziffern, `.`, `_`, `-`). Wird als `Authorization: Bearer …` gesendet.
-2. `SMARTXRAY_TMDB_KEY`: TMDB-v3-API-Schlüssel (genau 32 Hexzeichen). Wird als `api_key` an die TMDB-Anfrage-URL angehängt; diese URL verlässt den Server nicht.
+2. `SMARTXRAY_TMDB_KEY`: TMDB-v3-API-Schlüssel (genau 32 Hexzeichen). Wird als `api_key` an die TMDB-Anfrage-URL angehängt. Diese URL wird an `api.themoviedb.org` gesendet und nicht an den Client weitergegeben; das Plugin protokolliert sie nicht. Host- oder Proxy-Logs können URLs erfassen.
 3. `<IApplicationPaths.PluginConfigurationsPath>/Jellyfin.Plugin.Tmdb.xml`, Feld `TmdbApiKey` (32 Hexzeichen). Die Datei wird nur gelesen, wenn sie regulär, nicht verlinkt und höchstens 128 KiB groß ist; es werden keine DTDs oder externen Entitäten zugelassen. Der Schlüssel wird nicht verändert.
 4. Ein fest eingebauter Fallback-Schlüssel des Jellyfin-TMDB-Plugins wird **absichtlich nicht verwendet**.
 

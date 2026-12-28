@@ -1,3 +1,5 @@
+[English](Vergleich.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Vergleich mit Jellyfin X-Ray
 
 **Die wesentliche Einsparung entsteht, wenn eine belastbare Zuordnung schon vorliegt.** Im Versuch konnte das bestehende X-Ray eine gespeicherte Zeitachse schnell aufbauen. Smart X-Ray muss nach erfolgreichem Import für Positionsabfragen keine Bilder dekodieren. Für den selteneren Fall eines nötigen Bildabgleichs zeigt die zweite Tabelle die Kosten der jeweiligen Bildaufbereitung. Die [SQLite- und Importmessungen für Smart X-Ray](Benchmarks.md) ergänzen die Werte hier.

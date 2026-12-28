@@ -1,3 +1,5 @@
+[English](Analyse.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Schnittfassungen lokal abgleichen
 
 Smart X-Ray kann **bereits belegte Auftritte** einer Referenzfassung auf andere Dateien desselben Werks übertragen. Dafür vergleicht es kurze Bildsignaturen des gesamten Bildausschnitts. Bei unklarer Zuordnung bleibt die Lücke in der Zeitachse bestehen. Die Oberfläche zeigt dort die allgemeine Besetzung. Aus Bildähnlichkeit allein lassen sich weder ein Schauspieler noch eine Sprachrolle bestimmen.

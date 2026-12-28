@@ -4,38 +4,78 @@
 
 # Smart X-Ray
 
-Smart X-Ray is an independent, early-stage Jellyfin plugin for on-demand cast, roles and documented voices. It works without a library-wide scan.
+Smart X-Ray is an independent, early-stage Jellyfin plugin that shows cast, roles and documented voices for the current scene. It works on demand, without a library-wide scan.
 
 ## Features
 
-- **On-demand scene detection.** Imports, sidecars or an optional catalog supply unverified scene data; otherwise local face matching checks one requested 60-second window.
-- **Local and lean.** Trickplay previews are preferred; FFmpeg sampling is opt-in.
-- **X-Ray panel.** Hover or click for cast, roles and voices for the active audio track. Sampled faces are processed; only cast candidates are named. Original/dub credits come from scene data or manual corrections, not voice recognition.
-- **Optional metadata.** TMDB adds missing cast, roles and portraits for display only; no scene times or voices.
+- **On-demand scene data.** Imported timelines, sidecars, or an optional catalog are used first; otherwise local face matching checks one 60-second window.
+- **Local and lean.** Trickplay images are preferred; FFmpeg sampling is opt-in.
+- **X-Ray panel.** Cast, roles, and documented voices for the active audio track; no voice recognition.
+- **Optional metadata.** TMDB adds missing cast, roles, and portraits for display only.
 
 <p align="center"><img src="docs/player.png" alt="X-Ray panel with synthetic demo data" width="800"></p>
 
-## Compatibility and installation
+## Supported apps
 
-Current version 0.4.0.0 requires Jellyfin Server 12.4.0 (.NET 10) and Jellyfin Web 12.4, not 10.11.
+The plugin provides a server API and a Jellyfin Web player script (`src/Web/player.js`); it ships no native client code.
 
-1. Add the [plugin repository](https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json) under **Plugins → Repositories**.
-2. Install Smart X-Ray and restart Jellyfin.
-3. Review libraries (all included by default) and enable features under **Plugins → Smart X-Ray**; external retrieval, local analysis, face matching and TMDB start off.
-4. Load `src/Web/player.js` in Jellyfin Web or via JavaScript Injector. Face recognition needs a Python worker and models.
+| App | Status | Notes |
+| --- | --- | --- |
+| Jellyfin Web 12.4 | Supported, tested | X-Ray needs `player.js`; hover opens the panel, click pins it. |
+| Jellyfin Android | Untested; not integrated | WebView use would require a customized web frontend and HTML5 player; no X-Ray button in native or external players. |
+| Swiftfin | Not integrated | No integration; its SwiftUI player needs its own implementation. |
+| Streamyfin | Not integrated | No integration; its React Native player needs its own implementation. |
+| Wholphin | Not integrated | No Android TV integration or test in this repository. |
+| Jellyfin Media Player | Untested | No dedicated integration or test documented. |
+| Other TV, desktop, cast, and third-party clients | Not integrated; no guaranteed support | Custom UIs can use the authenticated API with media ID, position, and audio track. |
 
-Manual: [INSTALL.md](INSTALL.md). Ubuntu/Debian: [deploy/README.md](deploy/README.md); review and `--dry-run` first.
+Only Jellyfin Web 12.4 is tested. See [web player and clients](docs/Web.en.md).
+
+## Installation
+
+Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current package: **0.4.0.0**.
+
+1. In the Jellyfin dashboard, open **Plugins → Repositories**, add this URL, and save:
+
+   ```text
+   https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
+   ```
+
+2. Open the plugin catalog, install **Smart X-Ray 0.4.0.0**, and restart Jellyfin. Restart after adding the repository if it does not appear.
+3. Open **Plugins → Smart X-Ray**, review the libraries (all included by default), enable features, and save. External retrieval, local image analysis, face matching, and TMDB start off.
+4. Add the panel to Jellyfin Web: copy `src/Web/player.js` from the installed plugin directory to the Jellyfin Web directory as `smart-xray.js` and include `<script defer src="smart-xray.js"></script>` before `</body>`, or load it through the separate JavaScript Injector. The plugin does not modify Jellyfin Web files.
+5. Optional face recognition needs a separately installed Python environment and models; the package contains the worker scripts, but no Python environment or models. See [face recognition](docs/Gesichter.en.md).
+
+The plugin interface is currently in German. The guides quote those labels in German with English glosses.
+
+Manual installation and upgrades: [INSTALL.en.md](INSTALL.en.md). Optional native Ubuntu/Debian installer: [deploy/README.en.md](deploy/README.en.md); download and review it, use `--dry-run` first, and never pipe it into a shell. It rejects Docker, sets up the face worker, and enables no face recognition or TMDB features.
+
+## How it works
+
+1. **Scene data first.** Existing timelines from imports, `.smartxray.json` sidecars, or an optional catalog are used first; imported content is not verified.
+2. **Local analysis on demand.** Without scene data, face matching checks one requested 60-second window, triggered by playback events or **Minute prüfen** (Check minute) in the administration. Titles with scene data are skipped; no library scan runs.
+3. **Trickplay first.** Existing Trickplay images are used; no new previews are generated. FFmpeg sampling is opt-in when previews are missing or insufficient.
+4. **Estimates.** Face matches are marked **Geschätzt** (Estimated); scores are cosine similarities, not probabilities, and commercial-media accuracy is unverified. Only cast candidates are named; sampled faces are processed.
+5. **Optional TMDB.** TMDB adds missing cast, roles, and portraits for display only; it supplies no scene times or voices. TMDB face references are separate and opt-in.
+6. **Voices follow the audio track.** Original and dub voices appear for the active audio track when documented in imported scene data or entered manually. Smart X-Ray does not recognize speakers or infer voices from faces, roles, or TMDB; without a reported language, no dub voice is shown.
 
 ## Privacy, limitations and rights
 
-Face-match scores are similarities, not probabilities; commercial-media accuracy is unverified. Reference images are personal data, possibly biometric special-category data. Jellyfin/legacy portraits are enabled references by default with unverified provenance; uploads require rights confirmation. Reference images, checked windows and matches are stored; face windows are not auto-deleted. TMDB display is off by default and needs a server-side key; its [terms](https://www.themoviedb.org/api-terms-of-use) prohibit ML/AI use. TMDB face references are opt-in and require self-attested written permission and `SMARTXRAY_TMDB_FACE_REFERENCES=1`. Jellyfin may fetch remote person images.
+Face-match scores are similarities, not probabilities; commercial-media accuracy is unverified. Reference images are personal data and may be biometric special-category data. Jellyfin and legacy portraits are enabled reference sources by default with unverified provenance; opening a title in the administration can fetch and copy them even while face matching is off. Uploads require rights confirmation. Reference images, checked windows, and matches are stored; face windows do not expire automatically. TMDB display is off by default and needs a server-side key; its [terms](https://www.themoviedb.org/api-terms-of-use) prohibit ML/AI use. TMDB face references are opt-in and require self-attested written permission and `SMARTXRAY_TMDB_FACE_REFERENCES=1`.
 
 ## Documentation
 
-Guides: [installation](INSTALL.md), [face recognition](docs/Gesichter.md), [TMDB](docs/TMDB.md), [web player](docs/Web.md), [API](docs/API.md), [plugin repository](repository/README.md) (German).
+Every guide has a language switch at the top.
+
+| Area | Guides |
+| --- | --- |
+| Setup | [Manual installation](INSTALL.en.md) · [Ubuntu/Debian installer](deploy/README.en.md) · [Plugin repository](repository/README.en.md) |
+| Clients and use | [Web player and clients](docs/Web.en.md) · [Face recognition](docs/Gesichter.en.md) · [TMDB](docs/TMDB.en.md) · [Alternate cuts](docs/Analyse.en.md) · [Scene catalog](docs/Dienst.en.md) |
+| Reference | [API](docs/API.en.md) · [Architecture](docs/Architektur.en.md) · [Benchmarks](docs/Benchmarks.en.md) · [Comparison](docs/Vergleich.en.md) |
+| Project | [Source analysis](docs/Bestand.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
 
 ## License and credits
 
-Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
+Copyright © 2026 Smart X-Ray contributors. Code and original graphics are GPL-3.0-only; see [LICENSE](LICENSE). Face models: YuNet (MIT), SFace (Apache-2.0) from OpenCV Zoo. Third-party images keep their rights. Smart X-Ray builds on ideas from [jobinlawrance/jellyfin-xray](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea), especially its approach to reference portraits; see the [source analysis](docs/Bestand.en.md) and the [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) for provenance. Not affiliated with or endorsed by Jellyfin, Amazon or TMDB.
 
 > This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.

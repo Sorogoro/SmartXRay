@@ -1,3 +1,5 @@
+[English](Web.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Smart X-Ray in Jellyfin Web
 
 Das Server-Plugin bringt die Verwaltungsseite mit. Für die X-Ray-Schaltfläche muss zusätzlich der verwendete Webclient die mitgelieferte Datei `player.js` laden. Das Plugin verändert keine Dateien von Jellyfin Web. Ohne dieses Skript bleiben Import, Datenbank und API nutzbar.
@@ -91,13 +93,15 @@ Der Eintrag wirkt für die gesamte Jellyfin-Instanz; sichtbar ist die Ergänzung
 * Das Skript beobachtet die Videoposition bei geöffnetem Fenster ungefähr alle 240 ms. Bei einem Sprung verwirft es veraltete Antworten. Das lokale Ergebnis gilt von `startMs` einschließlich bis `endMs` ausschließlich. Im selben Intervall wird frühestens nach sechs Sekunden erneut nach aktualisierten Daten gefragt. An Grenzen erfolgt der Abruf früher. Der Server erhält die Position in Millisekunden. Progressive Transcodierungen mit erkennbarem `StartTimeTicks` werden bei zurückgesetzter Zeitbasis berücksichtigt. Externe Player und unbekannte Zeitversätze sind nicht abgedeckt.
 * Wenn der Browser eine eindeutig aktivierte Audiospur mit Sprachcode meldet, wird sie berücksichtigt. Sonst verwendet der Server die Jellyfin-Sitzung des Benutzers und des Geräts. Versions- und Sprachwechsel können bis zum nächsten Wiedergabebericht und Abruf verzögert erscheinen. Fehlt die Sprachangabe, wird keine Synchronstimme geraten. Angezeigte Originalstimmen bleiben ausdrücklich als solche markiert.
 
-## Geprüfte Clients
+## Clients und Integrationsstand
 
 | Client | Befund |
 | --- | --- |
 | [Jellyfin Web 12.4](https://github.com/jellyfin/jellyfin-web/blob/0a580ce8df89282dfd120b6d5efb8e106da23bd5/src/apps/legacy/controllers/playback/video/index.html) | Zielplattform. Skript und Verwaltungsseite per DOM-Tests geprüft, Player auch gegen das originale HTML dieser Version. Die [Bewertungsschaltfläche](https://github.com/jellyfin/jellyfin-web/blob/0a580ce8df89282dfd120b6d5efb8e106da23bd5/src/elements/emby-ratingbutton/emby-ratingbutton.js) liefert die Titel-ID. Der [PlaybackManager](https://github.com/jellyfin/jellyfin-web/blob/0a580ce8df89282dfd120b6d5efb8e106da23bd5/src/components/playback/playbackmanager.js) meldet die Fassung und Tonspur an Jellyfin. Diese DOM-Struktur ist eine versionsabhängige Integrationsstelle. |
 | [Jellyfin Android](https://github.com/jellyfin/jellyfin-android/blob/b13ea09037b4575cd1de49144da5fa611947cbbc/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt) | Eine WebView kann die Erweiterung nur nutzen, wenn sie das angepasste Web-Frontend und dessen HTML5-Player verwendet. Ungetestet. Eigene oder externe Player erhalten keine Schaltfläche. |
 | [Swiftfin](https://github.com/jellyfin/Swiftfin/blob/a127a7d81c292c60802ecd8c13321941e6e0ed07/Shared/Views/VideoPlayer/Components/Toolbar/VideoPlayer%2BToolbar.swift) und [Streamyfin](https://github.com/streamyfin/streamyfin/blob/a4a933d49f814ba0eb2ccae8bc87fa16d17943a8/components/video-player/controls/Controls.tsx) | Die untersuchten Bedienelemente verwenden SwiftUI bzw. React Native. Für die Smart-X-Ray-API brauchen diese Spieler eine eigene Integration. Diese Lieferung enthält keine entsprechende Änderung an den Apps. |
+| Wholphin | Keine Android-TV-Integration und kein Test in diesem Repository. |
+| Jellyfin Media Player | Keine eigene Integration und kein Test dokumentiert. |
 | Weitere TV-, Desktop-, Cast- und Drittanbieter-Clients | Keine zugesicherte Unterstützung. Clients mit frei implementierbarer Oberfläche können anhand ihrer tatsächlichen Medien-ID, Position und Tonspur den authentifizierten Endpunkt nutzen. |
 
 ## Tests

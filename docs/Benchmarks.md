@@ -1,3 +1,5 @@
+[English](Benchmarks.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Messwerte für Smart X-Ray 0.4.0.0
 
 **Bei einer vorhandenen Zeitachse bleiben FFmpeg und Gesichtserkennung aus.** Der wichtigste Leistungsgewinn ist die ausgelassene Arbeit. Die bisherigen Messungen belegen keine allgemeine Beschleunigung der Erkennung. Die Vergleichsprogramme führen unterschiedliche Arbeitsschritte aus und testen die Zuordnung mit bekannten Daten.

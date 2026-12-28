@@ -1,3 +1,5 @@
+[English](README.en.md) · **Deutsch** · [Zur Startseite](../../README.de.md)
+
 # Tests für `deploy/install.sh`
 
 Diese Tests decken den Ein-Kommando-Installer für native Ubuntu/Debian-Server
@@ -108,7 +110,7 @@ abgedeckt:
    (abgeleitetes Image) ist nicht Teil von v1.
 8. **Echte `runuser`-/`sudo`-Umgebung:** `sudo`-Fallback nicht getestet.
 
-Vor einer Veröffentlichung sollten die Punkte 1–3 auf einer Ubuntu-VM
+Für künftige Veröffentlichungen sollten die Punkte 1–3 auf einer Ubuntu-VM
 (22.04/24.04) nachgeholt und die Ergebnisse in `deploy/README.md`/`INSTALL.md`
 ergänzt werden.
 

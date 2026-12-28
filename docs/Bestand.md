@@ -1,3 +1,5 @@
+[English](Bestand.en.md) · **Deutsch** · [Zur Startseite](../README.de.md)
+
 # Was beim bisherigen X-Ray Rechenzeit kostet
 
 Untersucht wurde der vollständige Checkout von [jobinlawrance/jellyfin-xray, Commit 10faf6c](https://github.com/jobinlawrance/jellyfin-xray/tree/10faf6c87192189620ccaa2fff72ac4cd1fecdea) vom 27. Dezember 2026 mit 137 versionierten Dateien. Die Bestandsaufnahme umfasst die vier .NET-Projekte, Weboberfläche, API, Tests, Paketierung und CI. Die folgenden Aussagen beziehen sich auf diesen Stand der Quellen. Die [Vergleichsmessung](Vergleich.md) führt ausgewählte Originalklassen isoliert aus.
