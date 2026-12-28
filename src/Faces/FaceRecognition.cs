@@ -1,6 +1,3 @@
-using MediaBrowser.Common.Configuration;
-using MediaBrowser.Controller.Entities;
-using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
 using SmartXRay.Analysis;
@@ -8,35 +5,23 @@ using SmartXRay.Analysis;
 namespace SmartXRay.Faces;
 
 public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store store,Catalog catalog,
-    ILibraryManager library,IApplicationPaths paths,IMediaEncoder encoder,ILogger<FaceRecognition> log)
+    FaceReferences references,IMediaEncoder encoder,ILogger<FaceRecognition> log)
 {
     private long _lastLiveWindow;
     public bool Ready => engine.Ready;
 
-    private IEnumerable<Portrait> Portraits(Media m)
-    {
-        // A face alone cannot decide which of several characters the actor is playing.
-        var candidates=m.Cast.Where(c=>c.ImageId!=null).GroupBy(c=>c.ImageId).Where(g=>g.Count()==1);
-        foreach (var group in candidates.Take(64))
-        {
-            var c=group.Single();
-            if (!Guid.TryParse(c.ImageId,out var id)) continue;
-            var path=Path.Combine(paths.DataPath,"smart-xray","portraits",id.ToString("N")+".jpg");
-            if (!File.Exists(path)) path=library.GetItemById<Person>(id)?.PrimaryImagePath;
-            if (string.IsNullOrEmpty(path) || !FrameProbe.IsFile(path)) continue;
-            var info=new FileInfo(path);
-            if (info.LinkTarget==null && info.Length is > 0 and <= 8388608)
-                yield return new(c.Key,info.FullName);
-        }
-    }
-
     public FaceRequest Request(Resolved target,long position,bool manual)
     {
         var s=Plugin.Options;
+        // Candidates may also come from TMDB extras in the cached display credits, but only when
+        // the complete TMDB gate is open (setting, environment permission and key); without it
+        // TMDB extras are display-only. The service decides per window which reference images
+        // exist, so a manual request is no longer rejected for missing portraits.
+        var hasCandidates=target.Media.Cast.Length>0 ||
+            (references.TmdbPermittedFor(s) && store.TmdbCredits(target.Media.TmdbKey) is {Length:>0});
         if (!s.Enabled || !s.FaceRecognition || !s.Valid() || target.Ambiguous || target.File.IsShortcut ||
-            target.Media.Cast.Length==0 || !Ready || store.HasTimeline(target.Media.Id) ||
+            !hasCandidates || !Ready || store.HasTimeline(target.Media.Id) ||
             !FrameProbe.IsFile(target.File.Path)) return FaceRequest.Unavailable;
-        if (manual && !Portraits(target.Media).Any()) return FaceRequest.Unavailable;
         return store.QueueFace(target.Media,position,manual,s.FaceThreshold,s.FaceFfmpeg);
     }
 
@@ -85,7 +70,11 @@ public sealed class FaceRecognition(FaceEngine engine,FaceFrames frames,Store st
 
     private async Task<Appearance[]> RunAsync(Resolved target,FaceWindow w,Settings s,bool live,CancellationToken ct)
     {
-        var portraits=Portraits(target.Media).Take(32).ToArray();
+        // Operator, TMDB (only explicitly fetched ones), local Jellyfin and legacy references
+        // are resolved by the service. This never triggers a TMDB network request; only the
+        // already cached TMDB display credits and stored references are read.
+        var candidates=await references.CandidatesAsync(target.Media,s,ct);
+        var portraits=candidates.SelectMany(c=>c.Portraits).Take(FaceReferenceSources.MaxPortraits).ToArray();
         if (portraits.Length==0) return [];
         long end=Math.Min(w.StartMs+Store.WindowMs,target.Media.DurationMs);
         var tiles=await frames.TilesAsync(target.File,w.StartMs,end,s.FaceRamMb,ct);

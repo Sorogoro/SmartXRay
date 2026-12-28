@@ -50,6 +50,7 @@ public sealed partial class Store : IDisposable
             """);
         InitFaces();
         InitTmdb();
+        InitFaceReferences();
     }
 
     private SqliteCommand Command(string sql, params object?[] values)
@@ -179,13 +180,14 @@ public sealed partial class Store : IDisposable
             _misses++;
             if (!Current(m)) return new SceneView(m.Cast, null, []);
             var doc = Decode<Timeline>(Scalar("SELECT doc FROM timelines WHERE id=@p0", m.Id));
-            var estimates = doc is not { Scenes.Length: > 0 } ? FaceEstimates(m,doc) : null;
+            var extraKeys = Array.Empty<string>();
+            var estimates = doc is not { Scenes.Length: > 0 } ? FaceEstimates(m,doc,out extraKeys) : null;
             var changes = new List<ChangeVoice>();
             using (var c = Command("SELECT role,lang,name,original FROM voices WHERE id=@p0", m.Id))
             using (var r = c.ExecuteReader())
                 while (r.Read()) changes.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3)));
             var tmdb = TmdbCreditsLocked(m.TmdbKey);
-            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null, tmdb);
+            var view = new SceneView(m.Cast, estimates ?? doc, changes, estimates != null, tmdb, extraKeys);
             _views.Set(Key(m), view, new MemoryCacheEntryOptions { Size = view.Weight, SlidingExpiration = TimeSpan.FromMinutes(15) });
             return view;
         }

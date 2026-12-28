@@ -13,6 +13,10 @@ public sealed record FaceReply(bool Ok,int ReferenceCount,Observation[] Frames);
 /// <summary>Single-consumer local transport. Only the background worker starts the child.</summary>
 public sealed class FaceEngine(string home,string script) : IDisposable
 {
+    public const int MaxPortraits=64;
+    public const int MaxActors=64;
+    public const int MaxFrames=16;
+    public const int MaxMatches=8;
     private readonly string _python = Path.Combine(home,"venv",OperatingSystem.IsWindows() ? "Scripts/python.exe" : "bin/python");
     private readonly string _models = Path.Combine(home,"models");
     private Process? _process;
@@ -23,6 +27,47 @@ public sealed class FaceEngine(string home,string script) : IDisposable
     public static FaceEngine FromEnvironment() => new(
         Environment.GetEnvironmentVariable("SMARTXRAY_FACE_HOME") ?? "/opt/smart-xray/face",
         Path.Combine(Path.GetDirectoryName(typeof(FaceEngine).Assembly.Location)!,"face-worker","worker.py"));
+
+    private static bool ValidActorKey(string? key) =>
+        !string.IsNullOrEmpty(key) && key.Length<=80 &&
+        key.All(c=>char.IsAsciiLetterOrDigit(c)||c is '_' or '-');
+
+    /// <summary>Request rules shared by the transport and its offline tests.</summary>
+    public static void ValidateRequest(Portrait[] portraits,FaceFrame[] frames,double threshold,
+        int threads,int mb)
+    {
+        // Several reference images may share an actor key, but at most 64 actors
+        // and 64 images may enter one analysis. Invalid keys never reach the worker.
+        Importer.Check(portraits is {Length:>0 and <=MaxPortraits}
+            && frames is {Length:<=MaxFrames}
+            && threshold is >=.5 and <=.85 && threads is >=1 and <=8 && mb is >=256 and <=2048);
+        var actors=new HashSet<string>(StringComparer.Ordinal);
+        foreach (var portrait in portraits)
+        {
+            Importer.Check(portrait is {Key:not null} && ValidActorKey(portrait.Key));
+            actors.Add(portrait.Key!);
+        }
+        Importer.Check(actors.Count<=MaxActors);
+    }
+
+    /// <summary>Checks a reply against its request; returns it unchanged on success.</summary>
+    public static FaceReply ValidateReply(FaceReply? answer,Portrait[] portraits,FaceFrame[] frames,
+        double threshold)
+    {
+        Importer.Check(answer is {Ok:true,Frames:not null} && answer.ReferenceCount>=0 &&
+            answer.ReferenceCount<=portraits.Length && answer.Frames.Length==frames.Length);
+        var actors=new HashSet<string>(StringComparer.Ordinal);
+        foreach (var portrait in portraits)
+            if (portrait?.Key is { } key) actors.Add(key);
+        for (int i=0;i<frames.Length;i++)
+        {
+            var f=answer.Frames[i];
+            Importer.Check(f!=null && f.AtMs==frames[i].AtMs && f.Matches is {Length:<=MaxMatches}
+                && f.Matches.All(x=>x!=null && x.Key!=null && double.IsFinite(x.Score)
+                    && x.Score>=threshold && x.Score<=1 && actors.Contains(x.Key)));
+        }
+        return answer;
+    }
 
     public bool Ready => Path.IsPathFullyQualified(home) && Path.IsPathFullyQualified(script) &&
         File.Exists(_python) && File.Exists(script) &&
@@ -61,8 +106,7 @@ public sealed class FaceEngine(string home,string script) : IDisposable
         int threads,int mb,CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
-        Importer.Check(portraits.Length is > 0 and <=32 && frames.Length<=16 &&
-            threshold is >=.5 and <=.85 && threads is >=1 and <=8 && mb is >=256 and <=2048);
+        ValidateRequest(portraits,frames,threshold,threads,mb);
         using var timer=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timer.CancelAfter(TimeSpan.FromSeconds(45));
         try
@@ -86,16 +130,8 @@ public sealed class FaceEngine(string home,string script) : IDisposable
             }
             var line=await pending;
             Importer.Check(line is {Length: > 0 and <= 65536});
-            var answer=JsonSerializer.Deserialize<FaceReply>(line,Importer.Json);
-            Importer.Check(answer is {Ok:true,Frames:not null} && answer.ReferenceCount>=0 &&
-                answer.ReferenceCount<=portraits.Length && answer.Frames.Length==frames.Length);
-            for (int i=0;i<frames.Length;i++)
-            {
-                var f=answer.Frames[i];
-                Importer.Check(f!=null && f.AtMs==frames[i].AtMs && f.Matches is {Length:<=8}
-                    && f.Matches.All(x=>x!=null && double.IsFinite(x.Score) && x.Score>=threshold && x.Score<=1
-                        && portraits.Any(p=>p.Key==x.Key)));
-            }
+            var answer=ValidateReply(JsonSerializer.Deserialize<FaceReply>(line,Importer.Json),
+                portraits,frames,threshold);
             _lastUsed=Environment.TickCount64;
             return answer;
         }

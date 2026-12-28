@@ -423,8 +423,24 @@ test('TMDB extras load portraits through the character image route, keep existin
     assert.equal(rows[3].querySelector('img'), null);
     const notes = panel.querySelectorAll('p.sxr-note');
     assert.equal(notes.length, 1);
-    assert.equal(notes[0].className, 'sxr-note');
-    assert.equal(notes[0].textContent, 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.');
+    assert.equal(notes[0].className, 'sxr-note sxr-tmdb-note');
+    assert.match(notes[0].textContent, /Besetzung und Bilder teilweise von TMDB\. Nicht von TMDB unterstützt oder zertifiziert\./);
+    const required = notes[0].querySelector('.sxr-tmdb-required');
+    assert.ok(required, 'the mandatory English TMDB notice is present');
+    assert.equal(required.getAttribute('lang'), 'en');
+    assert.equal(required.textContent, 'This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.');
+    const logo = notes[0].querySelector('img.sxr-tmdb-logo');
+    assert.ok(logo, 'the official TMDB logo is embedded in the attribution');
+    const logoSource = logo.getAttribute('src');
+    assert.match(logoSource, /^data:image\/svg\+xml;base64,/, 'the logo is embedded locally and not hotlinked');
+    assert.doesNotMatch(logoSource, /^https?:/);
+    assert.match(window.atob(logoSource.split(',')[1]), /^<svg[\s>]/);
+    assert.equal(logo.getAttribute('alt'), 'TMDB');
+    const logoLink = logo.closest('a');
+    assert.equal(logoLink.getAttribute('href'), 'https://www.themoviedb.org');
+    assert.equal(logoLink.getAttribute('target'), '_blank');
+    assert.equal(logoLink.getAttribute('rel'), 'noopener noreferrer');
+    assert.equal(notes[0].querySelectorAll('img').length, 1, 'the attribution contains no external images');
     assert.equal(panel.lastElementChild, notes[0], 'the attribution is shown below the cast');
 });
 
@@ -434,6 +450,7 @@ test('The TMDB attribution appears only when the result carries tmdb: true', asy
     await flush();
     assert.match(panel.textContent, /Pia/);
     assert.equal(panel.querySelector('p.sxr-note'), null, 'no attribution without tmdb in the result');
+    assert.equal(panel.querySelector('.sxr-tmdb-logo'), null, 'no TMDB logo without tmdb in the result');
     api.result = { ItemId: item, InScene: false, StartMs: 0, EndMs: 9000, Language: 'de', Tmdb: true,
         Entries: [{ Name: 'Mit TMDB', Key: 'tm-7-abc' }] };
     video.currentTime = 5;
@@ -441,7 +458,10 @@ test('The TMDB attribution appears only when the result carries tmdb: true', asy
     await flush();
     let notes = panel.querySelectorAll('p.sxr-note');
     assert.equal(notes.length, 1);
-    assert.equal(notes[0].textContent, 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.');
+    assert.match(notes[0].textContent, /Besetzung und Bilder teilweise von TMDB\. Nicht von TMDB unterstützt oder zertifiziert\./);
+    assert.match(notes[0].textContent, /This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB\./);
+    assert.ok(notes[0].querySelector('img.sxr-tmdb-logo[src^="data:image/svg+xml"]'));
+    assert.equal(notes[0].querySelector('.sxr-tmdb-required').getAttribute('lang'), 'en');
     assert.match(panel.textContent, /Mit TMDB/);
     api.result = { ...api.result, Tmdb: false, StartMs: 9000, EndMs: 16000, Entries: [{ Name: 'Ohne TMDB', Key: 'jf-7' }] };
     video.currentTime = 10;
@@ -449,11 +469,13 @@ test('The TMDB attribution appears only when the result carries tmdb: true', asy
     await flush();
     notes = panel.querySelectorAll('p.sxr-note');
     assert.equal(notes.length, 0, 'the attribution disappears when the result no longer uses TMDB data');
+    assert.equal(panel.querySelectorAll('.sxr-tmdb-logo').length, 0, 'the TMDB logo disappears with the attribution');
+    assert.equal(panel.querySelectorAll('.sxr-tmdb-note').length, 0);
     assert.match(panel.textContent, /Ohne TMDB/);
     assert.doesNotMatch(panel.textContent, /Mit TMDB/);
 });
 
-async function admin(t, config = {}, stats = {}) {
+async function admin(t, config = {}, stats = {}, faceReferences = {}) {
     const html = read('admin.html');
     assert.equal(html.includes('$' + '{'), false, 'Avoid interpolation by Jellyfin translateHtml');
     const ctx = setup(t, html);
@@ -462,10 +484,12 @@ async function admin(t, config = {}, stats = {}) {
     api.result = {
         Settings: { Enabled: true, LibraryIds: [other], Sidecars: true, Remote: false, LocalAnalysis: false,
             Hardware: false, Throttle: true, CpuThreads: 2, RamMb: 128, GpuIndex: 0, DutyPercent: 60, RequestsPerMinute: 4, MinConfidence: 0.88,
-            FaceRecognition: false, FaceFfmpeg: false, FaceThreshold: .55, FaceRamMb: 512, ...config },
+            FaceRecognition: false, FaceFfmpeg: false, FaceJellyfinReferences: true, FaceTmdbReferences: false,
+            FaceThreshold: .55, FaceRamMb: 512, ...config },
         Libraries: [{ Id: other, Name: 'Filme <b>HTML</b>' }, { Id: item, Name: 'Serien' }],
         Stats: { Hits: 3, Misses: 1, Titles: 4, WithScenes: 2, Missing: 2, Pending: 1, WorkingSetMb: 100,
-            CpuSeconds: 4.4, ActiveStreams: 2, Bytes: 2097152, RemoteReady: true, FaceReady: false, FaceWindows: 8, FaceMatches: 3, ...stats }
+            CpuSeconds: 4.4, ActiveStreams: 2, Bytes: 2097152, RemoteReady: true, FaceReady: false, FaceWindows: 8, FaceMatches: 3, ...stats },
+        FaceReferences: { TmdbPermitted: false, TmdbConfigured: false, MaxPerActor: 8, ...faceReferences }
     };
     window.eval(document.querySelector('script').textContent);
     el('admin').dispatchEvent(new window.Event('viewshow'));
@@ -652,4 +676,718 @@ test('Version selection is explicit and a queued sync is distinct from an instal
     await flush();
     assert.equal(calls[1].url, '/media/SmartXRay/Items/' + other + '/Import');
     assert.match(el('import-result').textContent, /vorgemerkt/);
+});
+
+// --- 0.4.0.0 face references, rights and assignment -----------------------------------------------
+
+const settle = async () => { for (let i = 0; i < 6; i++) await flush(); };
+const posted = calls => calls.filter(call => call && typeof call === 'object' && call.type === 'POST');
+const deleted = calls => calls.filter(call => call && typeof call === 'object' && call.type === 'DELETE');
+
+function referenceView(overrides = {}) {
+    return {
+        ItemId: item, JellyfinEnabled: true, TmdbEnabled: false, TmdbPermitted: false, TmdbConfigured: false,
+        MaxReferencesPerActor: 8,
+        Actors: [{
+            Identity: 'jf:' + 'a'.repeat(32), Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'jf-ada',
+            JellyfinId: 'ada', TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin'],
+            References: [], Gaps: ['jellyfin_image_missing']
+        }],
+        ...overrides
+    };
+}
+
+// Routes the three GETs of the reference view (Admin, cast, references) through the mock API.
+async function referenceAdmin(t, { config = {}, stats = {}, faceReferences = {}, view, roles } = {}) {
+    const ctx = await admin(t, config, stats, faceReferences);
+    const { api, calls } = ctx;
+    const roleData = roles ?? { ItemId: item, Entries: [] };
+    api.getJSON = async url => {
+        calls.push(url);
+        if (url.endsWith('/Admin')) return api.result;
+        if (url.endsWith('/References')) return typeof view === 'function' ? view() : view;
+        return roleData;
+    };
+    return ctx;
+}
+
+async function pickItem(ctx, id = item) {
+    const { el, window } = ctx;
+    const select = el('item');
+    const option = window.document.createElement('option');
+    option.value = id;
+    option.textContent = 'Titel';
+    select.replaceChildren(option);
+    select.value = id;
+    select.dispatchEvent(new window.Event('change'));
+    await settle();
+}
+
+function chooseReferenceFile(input, { name = 'portraet.jpg', type = 'image/jpeg', bytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]), size } = {}) {
+    const file = {
+        name, type, size: size ?? bytes.length,
+        // jsdom's File has no arrayBuffer(); provide the same contract a browser File offers.
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    };
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    return file;
+}
+
+async function submitReference(ctx, form) {
+    form.dispatchEvent(new ctx.window.Event('submit', { cancelable: true }));
+    await settle();
+}
+
+test('Reference settings send both flags, explain rights and warn when the TMDB permission is missing', async t => {
+    const { el, calls, api } = await admin(t,
+        { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: false },
+        { FaceReady: true }, { TmdbPermitted: false, TmdbConfigured: true });
+    const form = el('settings');
+    const jellyfin = form.elements.faceJellyfinReferences;
+    const tmdb = form.elements.faceTmdbReferences;
+    assert.equal(jellyfin.checked, true, 'Jellyfin/legacy references default on');
+    assert.equal(tmdb.checked, false, 'TMDB references default off');
+    assert.match(jellyfin.closest('label').textContent, /Herkunft nicht verifiziert/);
+    assert.match(jellyfin.closest('label').textContent, /Betreiber prüft die Rechte/);
+    assert.match(jellyfin.closest('label').textContent, /abschaltbar/);
+    assert.match(tmdb.closest('label').textContent, /schriftlicher TMDB-Freigabe/);
+    assert.match(tmdb.closest('label').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
+    assert.match(tmdb.closest('label').textContent, /Standard: aus/);
+    assert.match(tmdb.closest('label').textContent, /TMDB-Anzeige.*unabhängig/);
+    assert.equal(el('face-options').hidden, false);
+    assert.equal(el('ref-tmdb-warning').hidden, true, 'no warning while TMDB references are off');
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB aus');
+
+    tmdb.click();
+    await flush();
+    assert.equal(el('ref-tmdb-warning').hidden, false, 'warning for the missing written TMDB permission');
+    assert.equal(el('ref-tmdb-warning').getAttribute('role'), 'status');
+    assert.match(el('ref-tmdb-warning').textContent, /Freigabe fehlt/);
+    assert.match(el('ref-tmdb-warning').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
+
+    api.result.Settings.FaceTmdbReferences = true;
+    form.requestSubmit();
+    await settle();
+    const writes = posted(calls);
+    assert.equal(writes.length, 1);
+    const body = JSON.parse(writes[0].data);
+    assert.equal(body.faceJellyfinReferences, true);
+    assert.equal(body.faceTmdbReferences, true);
+    assert.equal(body.faceRecognition, true);
+    assert.equal(body.faceThreshold, .55);
+    assert.match(el('save-result').textContent, /gespeichert/);
+    assert.equal(el('ref-tmdb-warning').hidden, false, 'warning remains after saving while the permission is missing');
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)');
+
+    tmdb.click();
+    await flush();
+    assert.equal(el('ref-tmdb-warning').hidden, true, 'unchecking hides the warning');
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)', 'the overview keeps the last saved server state until saved again');
+    tmdb.click();
+    await flush();
+    form.elements.faceRecognition.click();
+    await flush();
+    assert.equal(el('face-options').hidden, true, 'reference switches only apply with face recognition enabled');
+    assert.equal(el('face-options').disabled, true);
+    assert.equal(jellyfin.matches(':disabled'), true, 'the reference switches are inactive without face recognition');
+    assert.equal(tmdb.matches(':disabled'), true);
+    assert.match(el('ref-tmdb-warning').textContent, /Gesichtserkennung ist ausgeschaltet/);
+});
+
+test('A persisted TMDB reference flag without environment permission is warned about on load', async t => {
+    const missing = await admin(t, { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
+        { FaceReady: true }, { TmdbPermitted: false, TmdbConfigured: true });
+    assert.equal(missing.el('ref-tmdb-warning').hidden, false, 'the saved flag triggers the warning immediately');
+    assert.match(missing.el('ref-tmdb-warning').textContent, /Freigabe fehlt/);
+    assert.match(missing.el('ref-tmdb-warning').textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
+    assert.equal(missing.el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB wirkungslos (Freigabe fehlt)');
+
+    const allowed = await admin(t, { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
+        { FaceReady: true }, { TmdbPermitted: true, TmdbConfigured: true });
+    assert.equal(allowed.el('ref-tmdb-warning').hidden, true, 'no warning with permission and key');
+    assert.equal(allowed.el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB an');
+    assert.equal(allowed.el('settings').elements.faceTmdbReferences.checked, true);
+});
+
+test('Reference section shows sources, actors, metadata and translated gaps without automatic writes', async t => {
+    const view = referenceView({
+        JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: true, TmdbConfigured: true,
+        Actors: [
+            { Identity: 'tmdb:501', Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'tmdb-501-abc',
+                JellyfinId: 'ada', TmdbId: 501, InJellyfin: true, InTmdb: true, Sources: ['jellyfin', 'tmdb', 'operator'],
+                References: [
+                    { Id: 7, Source: 'operator', Rights: 'operator-confirmed', Bytes: 12345, Expires: null, Note: 'Eigenes Porträt' },
+                    { Id: 8, Source: 'tmdb', Rights: 'tmdb-written-permission-attested', Bytes: 2097152, Expires: 1767225600, Note: null }
+                ], Gaps: [] },
+            { Identity: 'jf:' + 'b'.repeat(32), Name: 'Grace Hopper', Role: 'Admiralin', Key: 'jf-grace',
+                JellyfinId: 'grace', TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin'], References: [],
+                Gaps: ['jellyfin_disabled', 'jellyfin_image_missing', 'tmdb_disabled'] },
+            { Identity: 'name:' + 'c'.repeat(32), Name: 'Altbestand Person', Role: null, Key: 'name-old',
+                JellyfinId: null, TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin-cache'],
+                References: [
+                    { Id: null, Source: 'jellyfin', Rights: 'library-origin-unverified', Bytes: 2048, Expires: null, Note: null },
+                    { Id: 99, Source: 'jellyfin-cache', Rights: 'library-origin-unverified', Bytes: 4096, Expires: null, Note: 'Altbestand' }
+                ], Gaps: [] },
+            { Identity: 'tmdb:777', Name: 'Alan Turing', Role: 'Gast', Key: 'tm-777-xyz',
+                JellyfinId: null, TmdbId: 777, InJellyfin: false, InTmdb: true, Sources: ['tmdb'], References: [],
+                Gaps: ['no_references', 'tmdb_permission', 'tmdb_key_missing', 'tmdb_image_missing'] }
+        ]
+    });
+    let currentView = view;
+    const ctx = await referenceAdmin(t, {
+        config: { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
+        stats: { FaceReady: true }, faceReferences: { TmdbPermitted: true, TmdbConfigured: true }, view: () => currentView
+    });
+    const { el, calls } = ctx;
+    assert.equal(el('reference-state').textContent, 'Jellyfin/Altbestand an · TMDB an');
+    await pickItem(ctx);
+
+    assert.equal(el('ref-jellyfin').textContent, 'An');
+    assert.equal(el('ref-jellyfin').dataset.state, 'on');
+    assert.equal(el('ref-tmdb').textContent, 'An');
+    assert.equal(el('ref-permission').textContent, 'Erteilt');
+    assert.equal(el('ref-permission').dataset.state, 'on');
+    assert.equal(el('ref-key').textContent, 'Vorhanden');
+    assert.equal(el('tmdb-load').disabled, false);
+    assert.match(el('tmdb-load-hint').textContent, /schriftlicher TMDB-Freigabe/);
+    assert.equal(el('references-result').getAttribute('role'), 'status');
+    assert.equal(el('references-result').textContent, '');
+    assert.equal(posted(calls).length, 0, 'selecting a title must not start any write');
+    assert.equal(deleted(calls).length, 0);
+    assert.equal(calls.some(call => call === '/media/SmartXRay/Items/' + item + '/References'), true, 'the view is loaded with a GET');
+    assert.equal(calls.some(call => call === '/media/SmartXRay/Items/' + item), true);
+
+    const actors = el('reference-actors').querySelectorAll('article.sxr-actor');
+    assert.equal(actors.length, 4);
+    assert.equal(actors[0].dataset.identity, 'tmdb:501');
+    const first = actors[0].textContent;
+    assert.match(first, /Ada Lovelace/);
+    assert.match(first, /Rolle: Mathematikerin/);
+    assert.match(first, /Identität: tmdb:501/);
+    assert.match(first, /Quellen: Jellyfin, TMDB, Admin-Upload/);
+    assert.match(first, /Referenzen: 2 von max\. 8/);
+    const firstRefs = actors[0].querySelectorAll('.sxr-ref');
+    assert.equal(firstRefs.length, 2);
+    assert.match(firstRefs[0].textContent, /Admin-Upload/);
+    assert.match(firstRefs[0].textContent, /Rechte: vom Betreiber bestätigt/);
+    assert.match(firstRefs[0].textContent, /12,1 KiB/);
+    assert.match(firstRefs[0].textContent, /Kein Ablauf/);
+    assert.match(firstRefs[0].textContent, /Notiz: Eigenes Porträt/);
+    assert.match(firstRefs[1].textContent, /TMDB/);
+    assert.match(firstRefs[1].textContent, /Rechte: schriftliche TMDB-Freigabe bestätigt/);
+    assert.match(firstRefs[1].textContent, /2 MiB/);
+    assert.match(firstRefs[1].textContent, /Gültig bis 01\.01\.2026/);
+    assert.equal(actors[0].querySelectorAll('.sxr-ref-delete').length, 2, 'managed operator and TMDB references are deletable');
+    assert.equal(actors[0].querySelector('.sxr-tmdb-only'), null, 'local actors are not labelled as TMDB-only');
+
+    assert.equal(actors[1].querySelectorAll('[data-gap]').length, 3);
+    const gapText = code => actors[1].querySelector('[data-gap="' + code + '"]').textContent;
+    assert.match(gapText('jellyfin_disabled'), /ausgeschaltet/);
+    assert.match(gapText('jellyfin_image_missing'), /Kein lokales Jellyfin-Porträt/);
+    assert.match(gapText('tmdb_disabled'), /TMDB-Referenzen sind als Quelle ausgeschaltet/);
+    assert.match(actors[1].textContent, /Keine nutzbare Referenz/);
+    assert.equal(actors[1].querySelectorAll('.sxr-ref-delete').length, 0);
+
+    assert.match(actors[2].textContent, /Quellen: Jellyfin-Altbestand/);
+    assert.match(actors[2].textContent, /Rolle: ohne Angabe/);
+    assert.match(actors[2].textContent, /Referenzen: 2 von max\. 8/);
+    const readOnly = actors[2].querySelectorAll('.sxr-ref');
+    assert.equal(readOnly.length, 2);
+    assert.match(readOnly[0].textContent, /Jellyfin/);
+    assert.match(readOnly[0].textContent, /Rechte: Herkunft nicht verifiziert/);
+    assert.match(readOnly[0].textContent, /2 KiB/);
+    assert.match(readOnly[0].textContent, /Kein Ablauf/);
+    assert.match(readOnly[1].textContent, /Jellyfin-Altbestand/);
+    assert.match(readOnly[1].textContent, /4 KiB/);
+    assert.match(readOnly[1].textContent, /Notiz: Altbestand/);
+    assert.equal(actors[2].querySelectorAll('.sxr-ref-delete').length, 0, 'read-only sources never offer deletion');
+
+    assert.equal(actors[3].dataset.tmdbOnly, 'true');
+    const tmdbOnly = actors[3].querySelector('.sxr-tmdb-only');
+    assert.ok(tmdbOnly);
+    assert.match(tmdbOnly.textContent, /geschätzter Treffer/);
+    assert.match(tmdbOnly.textContent, /nicht automatisch als anwesend/);
+    assert.match(actors[3].querySelector('[data-gap="no_references"]').textContent, /Keine Referenz/);
+    assert.match(actors[3].querySelector('[data-gap="tmdb_permission"]').textContent, /Keine schriftliche TMDB-Freigabe bestätigt/);
+    assert.match(actors[3].querySelector('[data-gap="tmdb_key_missing"]').textContent, /TMDB-Schlüssel fehlt/);
+    assert.match(actors[3].querySelector('[data-gap="tmdb_image_missing"]').textContent, /kein Porträt/);
+
+    const forms = el('reference-actors').querySelectorAll('form.sxr-upload');
+    assert.equal(forms.length, 4);
+    for (const form of forms) {
+        const file = form.querySelector('input[type=file]');
+        assert.equal(file.getAttribute('accept'), 'image/jpeg,image/png,image/webp');
+        assert.equal(form.querySelector('input[name=rightsConfirmed]').required, true);
+        assert.match(form.textContent, /Ich habe die Rechte für dieses Bild geprüft und bestätige/);
+        assert.match(form.querySelector('button[type=submit]').textContent, /Referenz hochladen/);
+    }
+
+    currentView = referenceView({ JellyfinEnabled: false, TmdbEnabled: false, TmdbPermitted: false, TmdbConfigured: false, Actors: [] });
+    el('references-reload').click();
+    await settle();
+    assert.equal(el('ref-jellyfin').textContent, 'Aus');
+    assert.equal(el('ref-tmdb').textContent, 'Aus');
+    assert.equal(el('ref-permission').textContent, 'Fehlt');
+    assert.equal(el('ref-permission').dataset.state, 'off');
+    assert.equal(el('ref-key').textContent, 'Fehlt');
+    assert.equal(el('tmdb-load').disabled, true);
+    assert.match(el('tmdb-load-hint').textContent, /ausgeschaltet/);
+    assert.match(el('references-result').textContent, /Referenzen neu geladen/);
+    assert.equal(el('reference-actors').querySelectorAll('article.sxr-actor').length, 0);
+    assert.match(el('reference-actors').textContent, /Keine Akteure/);
+});
+
+test('Reference upload requires confirmed rights, validates the file and sends pure base64', async t => {
+    const identity = 'jf:' + 'd'.repeat(32);
+    const actor = { Identity: identity, Name: 'Grace Hopper', Role: 'Admiralin', Key: 'jf-grace', JellyfinId: 'grace',
+        TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin'], References: [], Gaps: ['no_references'] };
+    let currentView = referenceView({ Actors: [actor] });
+    const ctx = await referenceAdmin(t, { config: { FaceRecognition: true, FaceJellyfinReferences: true }, stats: { FaceReady: true }, view: () => currentView });
+    const { el, window, calls, api } = ctx;
+    await pickItem(ctx);
+    const form = () => el('reference-actors').querySelector('form.sxr-upload');
+    const file = () => form().querySelector('input[type=file]');
+    const rights = () => form().querySelector('input[name=rightsConfirmed]');
+    const note = () => form().querySelector('input[name=note]');
+    const expectNoWrite = () => {
+        assert.equal(posted(calls).length, 0, 'no POST without a valid file and confirmed rights');
+        assert.equal(deleted(calls).length, 0);
+    };
+
+    chooseReferenceFile(file(), { name: 'portraet.jpg', type: 'image/jpeg' });
+    await submitReference(ctx, form());
+    expectNoWrite();
+    assert.equal(el('references-result').dataset.error, 'true');
+    assert.match(el('references-result').textContent, /Ohne bestätigte Rechte kein Upload/);
+
+    rights().checked = true;
+    chooseReferenceFile(file(), { name: 'portraet.pdf', type: 'application/pdf' });
+    await submitReference(ctx, form());
+    expectNoWrite();
+    assert.match(el('references-result').textContent, /Nur JPEG, PNG oder WebP/);
+
+    chooseReferenceFile(file(), { name: 'riesig.webp', type: 'image/webp', size: 8 * 1024 * 1024 + 1 });
+    await submitReference(ctx, form());
+    expectNoWrite();
+    assert.match(el('references-result').textContent, /8 MiB/);
+
+    const bytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    chooseReferenceFile(file(), { name: 'portraet.jpg', type: 'image/jpeg', bytes });
+    note().value = 'Eigenes Porträt – Rechte geprüft';
+    rights().checked = true;
+    api.ajax = async options => {
+        calls.push(options);
+        if (options.type === 'POST' && options.url.includes('/References/')) {
+            currentView = referenceView({ Actors: [{ ...actor, References: [{ Id: 42, Source: 'operator',
+                Rights: 'operator-confirmed', Bytes: bytes.length, Expires: null, Note: 'Eigenes Porträt – Rechte geprüft' }], Gaps: [] }] });
+        }
+        return { status: 204 };
+    };
+    await submitReference(ctx, form());
+    const writes = posted(calls);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, '/media/SmartXRay/References/' + encodeURIComponent(identity), 'the identity is URL encoded in the path');
+    assert.equal(writes[0].contentType, 'application/json');
+    const body = JSON.parse(writes[0].data);
+    assert.deepEqual(Object.keys(body).sort(), ['image', 'name', 'note', 'rightsConfirmed']);
+    assert.equal(body.name, 'Grace Hopper');
+    assert.equal(body.note, 'Eigenes Porträt – Rechte geprüft');
+    assert.equal(body.rightsConfirmed, true);
+    assert.equal(body.image.startsWith('data:'), false, 'raw base64 without a data URL prefix');
+    assert.equal(body.image, Buffer.from(bytes).toString('base64'));
+    assert.deepEqual([...Buffer.from(body.image, 'base64')], [...bytes]);
+    assert.match(el('references-result').textContent, /Referenz gespeichert/);
+    assert.equal(el('references-result').dataset.error, 'false');
+    const reloaded = el('reference-actors').querySelectorAll('.sxr-ref');
+    assert.equal(reloaded.length, 1);
+    assert.match(reloaded[0].textContent, /Admin-Upload/);
+    assert.match(reloaded[0].textContent, /Rechte: vom Betreiber bestätigt/);
+    assert.match(reloaded[0].textContent, /12 B/);
+    assert.match(reloaded[0].textContent, /Notiz: Eigenes Porträt – Rechte geprüft/);
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length, 2, 'the list reloads after upload');
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Admin').length, 2, 'the statistics refresh after upload');
+    assert.equal(el('references-result').dataset.error, 'false');
+
+    // jsdom's File has no arrayBuffer(); the next upload exercises the FileReader fallback with a real File.
+    const secondForm = el('reference-actors').querySelector('form.sxr-upload');
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const realFile = new window.File([png], 'zweites.png', { type: 'image/png' });
+    Object.defineProperty(secondForm.querySelector('input[type=file]'), 'files', { value: [realFile], configurable: true });
+    secondForm.querySelector('input[name=rightsConfirmed]').checked = true;
+    await submitReference(ctx, secondForm);
+    const secondWrites = posted(calls);
+    assert.equal(secondWrites.length, 2);
+    const secondBody = JSON.parse(secondWrites[1].data);
+    assert.equal(secondBody.image, Buffer.from(png).toString('base64'));
+    assert.equal(secondBody.note, null, 'an empty note is sent as null');
+    assert.equal(secondBody.name, 'Grace Hopper');
+});
+
+test('Deleting managed references asks for confirmation, uses the encoded identity path and leaves read-only sources alone', async t => {
+    const localIdentity = 'jf:' + 'e'.repeat(32);
+    const tmdbIdentity = 'tmdb:501';
+    const operatorRef = { Id: 7, Source: 'operator', Rights: 'operator-confirmed', Bytes: 1024, Expires: null, Note: 'Eigenes Porträt' };
+    const tmdbRef = { Id: 8, Source: 'tmdb', Rights: 'tmdb-written-permission-attested', Bytes: 2048, Expires: 1767225600, Note: null };
+    const readOnly = { Id: null, Source: 'jellyfin', Rights: 'library-origin-unverified', Bytes: 512, Expires: null, Note: null };
+    const cacheRef = { Id: 99, Source: 'jellyfin-cache', Rights: 'library-origin-unverified', Bytes: 1024, Expires: null, Note: null };
+    const actorA = { Identity: tmdbIdentity, Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'tmdb-501', JellyfinId: 'ada',
+        TmdbId: 501, InJellyfin: true, InTmdb: true, Sources: ['jellyfin', 'operator', 'tmdb'], References: [operatorRef, tmdbRef], Gaps: [] };
+    const actorB = { Identity: localIdentity, Name: 'Grace Hopper', Role: 'Admiralin', Key: 'jf-grace', JellyfinId: 'grace',
+        TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin', 'jellyfin-cache'], References: [readOnly, cacheRef], Gaps: [] };
+    let currentView = referenceView({ Actors: [actorA, actorB] });
+    const ctx = await referenceAdmin(t, { config: { FaceRecognition: true, FaceTmdbReferences: true }, stats: { FaceReady: true }, view: () => currentView });
+    const { el, window, calls, api } = ctx;
+    await pickItem(ctx);
+    const buttons = () => Array.from(el('reference-actors').querySelectorAll('.sxr-ref-delete'));
+    assert.equal(buttons().length, 2, 'only the operator and TMDB references are managed');
+    assert.equal(buttons()[0].dataset.delete, '7');
+    assert.equal(buttons()[1].dataset.delete, '8');
+
+    const prompts = [];
+    window.confirm = message => { prompts.push(message); return false; };
+    buttons()[0].click();
+    await settle();
+    assert.equal(deleted(calls).length, 0, 'cancelling the dialog must not delete');
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /Referenz für „Ada Lovelace“ endgültig löschen/);
+    assert.match(prompts[0], /Server entfernt/);
+    assert.equal(buttons().length, 2);
+
+    window.confirm = () => true;
+    api.ajax = async options => {
+        calls.push(options);
+        if (options.type === 'DELETE') currentView = referenceView({ Actors: [{ ...actorA, References: [tmdbRef] }, actorB] });
+        return { status: 204 };
+    };
+    buttons()[0].click();
+    await settle();
+    const writes = deleted(calls);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, '/media/SmartXRay/References/' + encodeURIComponent(tmdbIdentity) + '/7');
+    assert.match(el('references-result').textContent, /Referenz gelöscht/);
+    assert.equal(buttons().length, 1);
+    assert.equal(buttons()[0].dataset.delete, '8', 'TMDB references are deletable too');
+    assert.equal([...el('reference-actors').querySelectorAll('.sxr-ref')].some(entry => entry.textContent.includes('Admin-Upload')), false);
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length, 2, 'the list reloads after deletion');
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Admin').length, 2, 'the statistics refresh after deletion');
+
+    api.ajax = async options => { calls.push(options); throw { status: 404 }; };
+    buttons()[0].click();
+    await settle();
+    assert.equal(deleted(calls).length, 2);
+    assert.equal(el('references-result').dataset.error, 'true');
+    assert.match(el('references-result').textContent, /nicht gefunden/);
+    assert.equal(buttons().length, 1);
+});
+
+test('TMDB references can only be loaded when enabled, permitted and configured', async t => {
+    let currentView = referenceView({
+        JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: false, TmdbConfigured: true,
+        Actors: [{ Identity: 'tmdb:777', Name: 'Alan Turing', Role: 'Gast', Key: 'tm-777-xyz', JellyfinId: null, TmdbId: 777,
+            InJellyfin: false, InTmdb: true, Sources: ['tmdb'], References: [], Gaps: ['tmdb_permission'] }]
+    });
+    const ctx = await referenceAdmin(t, {
+        config: { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
+        stats: { FaceReady: true }, faceReferences: { TmdbPermitted: false, TmdbConfigured: true }, view: () => currentView
+    });
+    const { el, window, calls, api } = ctx;
+    await pickItem(ctx);
+    const button = el('tmdb-load');
+    const hint = el('tmdb-load-hint');
+    const click = () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    assert.equal(button.disabled, true, 'no permission: the button is disabled');
+    assert.match(hint.textContent, /Keine Freigabe/);
+    assert.match(hint.textContent, /SMARTXRAY_TMDB_FACE_REFERENCES=1/);
+    button.click();
+    click();
+    await settle();
+    assert.equal(posted(calls).length, 0, 'no POST without the written permission and environment flag');
+    assert.equal(el('references-result').textContent, '');
+
+    currentView = referenceView({ JellyfinEnabled: true, TmdbEnabled: false, TmdbPermitted: true, TmdbConfigured: true, Actors: [] });
+    el('references-reload').click();
+    await settle();
+    assert.equal(button.disabled, true, 'source disabled: the button is disabled');
+    assert.match(hint.textContent, /ausgeschaltet/);
+    click();
+    await settle();
+    assert.equal(posted(calls).length, 0);
+
+    currentView = referenceView({ JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: true, TmdbConfigured: false, Actors: [] });
+    el('references-reload').click();
+    await settle();
+    assert.equal(button.disabled, true, 'key missing: the button is disabled');
+    assert.match(hint.textContent, /TMDB-Schlüssel fehlt/);
+    click();
+    await settle();
+    assert.equal(posted(calls).length, 0, 'no POST without a key');
+
+    currentView = referenceView({ JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: true, TmdbConfigured: true, Actors: [] });
+    el('references-reload').click();
+    await settle();
+    assert.equal(button.disabled, false, 'enabled, permitted and configured: the button is available');
+    assert.match(hint.textContent, /schriftlicher TMDB-Freigabe/);
+    api.ajax = async options => { calls.push(options); return { saved: 3, skipped: 1 }; };
+    button.click();
+    await settle();
+    const writes = posted(calls);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, '/media/SmartXRay/Items/' + item + '/References/Tmdb');
+    assert.equal(writes[0].data, undefined, 'no body for the TMDB load');
+    assert.match(el('references-result').textContent, /3 gespeichert, 1 übersprungen/);
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length, 5, 'the list reloads after the TMDB load');
+    assert.equal(calls.filter(call => call === '/media/SmartXRay/Admin').length, 2, 'the statistics refresh after the TMDB load');
+    assert.equal(el('tmdb-load').disabled, false);
+});
+
+test('All TMDB references can be deleted for a licence revocation without a permission gate', async t => {
+    const operatorRef = { Id: 7, Source: 'operator', Rights: 'operator-confirmed', Bytes: 1024, Expires: null, Note: 'Eigenes Porträt' };
+    const tmdbRefA = { Id: 8, Source: 'tmdb', Rights: 'tmdb-written-permission-attested', Bytes: 2048, Expires: 1767225600, Note: null };
+    const tmdbRefB = { Id: 9, Source: 'tmdb', Rights: 'tmdb-written-permission-attested', Bytes: 4096, Expires: 1767225600, Note: 'Gast' };
+    const actorA = { Identity: 'tmdb:501', Name: 'Ada Lovelace', Role: 'Mathematikerin', Key: 'tmdb-501', JellyfinId: 'ada',
+        TmdbId: 501, InJellyfin: true, InTmdb: true, Sources: ['operator', 'tmdb'], References: [operatorRef, tmdbRefA], Gaps: [] };
+    const actorB = { Identity: 'tmdb:777', Name: 'Alan Turing', Role: 'Gast', Key: 'tm-777', JellyfinId: null,
+        TmdbId: 777, InJellyfin: false, InTmdb: true, Sources: ['tmdb'], References: [tmdbRefB], Gaps: [] };
+    let currentView = referenceView({
+        JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: false, TmdbConfigured: false, Actors: [actorA, actorB]
+    });
+    const ctx = await referenceAdmin(t, {
+        config: { FaceRecognition: true, FaceJellyfinReferences: true, FaceTmdbReferences: true },
+        stats: { FaceReady: true, FaceWindows: 8, FaceMatches: 3 },
+        faceReferences: { TmdbPermitted: false, TmdbConfigured: false }, view: () => currentView
+    });
+    const { el, window, calls, api } = ctx;
+    await pickItem(ctx);
+    const button = el('tmdb-delete');
+    assert.equal(button.textContent, 'Alle TMDB-Referenzen löschen');
+    assert.equal(button.disabled, false, 'cleanup is possible even without the TMDB permission');
+    assert.equal(el('tmdb-load').disabled, true, 'the load button remains gated');
+    assert.match(el('tmdb-delete-hint').textContent, /ausschließlich von TMDB geladene Referenzen/);
+    assert.match(el('tmdb-delete-hint').textContent, /Admin-Uploads und Jellyfin-Porträts bleiben erhalten/);
+    assert.match(el('tmdb-delete-hint').textContent, /vorgemerkte und laufende Prüfungen/);
+    assert.equal(posted(calls).length, 0, 'loading the reference list must not delete anything');
+    assert.equal(deleted(calls).length, 0);
+    assert.equal(calls.some(call => call === '/media/SmartXRay/References/Tmdb/Delete'), false);
+    const adminGets = () => calls.filter(call => typeof call === 'string' && call.endsWith('/Admin')).length;
+    const referencesGets = () => calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length;
+    assert.equal(adminGets(), 1);
+    assert.equal(referencesGets(), 1);
+
+    const prompts = [];
+    window.confirm = message => { prompts.push(message); return false; };
+    button.click();
+    await settle();
+    assert.equal(prompts.length, 1, 'deleting all TMDB references asks for confirmation');
+    assert.match(prompts[0], /nur TMDB-Referenzen/);
+    assert.match(prompts[0], /Admin-Uploads/);
+    assert.match(prompts[0], /Jellyfin/);
+    assert.match(prompts[0], /vorgemerkte und laufende Prüfungen/);
+    assert.equal(posted(calls).length, 0, 'cancelling the dialog must not delete');
+    assert.equal(button.disabled, false);
+
+    window.confirm = () => true;
+    api.ajax = async options => {
+        calls.push(options);
+        if (options.type === 'POST' && options.url.endsWith('/References/Tmdb/Delete')) {
+            currentView = referenceView({
+                JellyfinEnabled: true, TmdbEnabled: true, TmdbPermitted: false, TmdbConfigured: false,
+                Actors: [{ ...actorA, References: [operatorRef], Sources: ['operator'] },
+                    { ...actorB, References: [], Gaps: ['no_references', 'jellyfin_disabled', 'tmdb_permission'] }]
+            });
+        }
+        return { deleted: 2 };
+    };
+    button.click();
+    await settle();
+    const writes = posted(calls);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, '/media/SmartXRay/References/Tmdb/Delete');
+    assert.equal(writes[0].data, undefined, 'no body for the TMDB deletion');
+    assert.equal(el('references-result').textContent, '2 TMDB-Referenzen gelöscht.');
+    assert.equal(el('references-result').dataset.error, 'false');
+    assert.equal(adminGets(), 2, 'statistics refresh after deleting TMDB references');
+    assert.equal(referencesGets(), 2, 'the reference list reloads after deleting TMDB references');
+    assert.equal(el('reference-actors').querySelectorAll('.sxr-ref[data-source="tmdb"]').length, 0);
+    const remaining = [...el('reference-actors').querySelectorAll('.sxr-ref')];
+    assert.equal(remaining.length, 1, 'operator uploads survive the TMDB cleanup');
+    assert.match(remaining[0].textContent, /Admin-Upload/);
+    assert.equal(button.disabled, false);
+    assert.equal(el('tmdb-load').disabled, true, 'the load button stays gated after cleanup');
+
+    api.ajax = async options => { calls.push(options); throw { status: 403 }; };
+    button.click();
+    await settle();
+    assert.equal(el('references-result').dataset.error, 'true');
+    assert.match(el('references-result').textContent, /Zugriff auf die Administration fehlt/);
+    assert.equal(el('references-result').textContent.includes('403'), false, 'no raw status codes or paths are shown');
+    api.ajax = async options => { calls.push(options); throw { status: 500 }; };
+    button.click();
+    await settle();
+    assert.equal(el('references-result').dataset.error, 'true');
+    assert.match(el('references-result').textContent, /TMDB-Referenzen konnten nicht gelöscht werden/);
+    assert.equal(button.disabled, false, 'the button is usable again after an error');
+});
+
+test('Discarding face results requires confirmation, posts once and reloads the list and statistics', async t => {
+    const ctx = await referenceAdmin(t, {
+        config: { FaceRecognition: true }, stats: { FaceReady: true, FaceWindows: 8, FaceMatches: 3 }, view: referenceView()
+    });
+    const { el, window, calls, api } = ctx;
+    await pickItem(ctx);
+    const adminGets = () => calls.filter(call => typeof call === 'string' && call.endsWith('/Admin')).length;
+    const referencesGets = () => calls.filter(call => call === '/media/SmartXRay/Items/' + item + '/References').length;
+    assert.equal(adminGets(), 1);
+    assert.equal(referencesGets(), 1);
+
+    const prompts = [];
+    window.confirm = message => { prompts.push(message); return false; };
+    el('references-reset').click();
+    await settle();
+    assert.equal(posted(calls).length, 0, 'cancelling the dialog must not discard results');
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /Gesichtsergebnisse verwerfen/);
+    assert.match(prompts[0], /Alle Gesichtsfenster – auch vorgemerkte und laufende Prüfungen – werden verworfen/);
+    assert.match(prompts[0], /Referenzen und Einstellungen bleiben erhalten/);
+
+    window.confirm = () => true;
+    api.ajax = async options => { calls.push(options); return { status: 204 }; };
+    el('references-reset').click();
+    await settle();
+    const writes = posted(calls);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].url, '/media/SmartXRay/References/Reset');
+    assert.equal(writes[0].data, undefined);
+    assert.match(el('references-result').textContent, /Gesichtsergebnisse verworfen/);
+    assert.match(el('references-result').textContent, /vorgemerkte und laufende Prüfungen wurden verworfen/);
+    assert.equal(el('references-result').dataset.error, 'false');
+    assert.equal(adminGets(), 2, 'statistics refresh after the reset');
+    assert.equal(referencesGets(), 2, 'the reference list reloads after the reset');
+    assert.equal(el('references-reset').disabled, false);
+    assert.equal(el('face-windows').textContent, '8');
+});
+
+test('Reference rendering never injects markup, paths or secrets and translates unknown gaps safely', async t => {
+    const view = referenceView({
+        ApiKey: 'tmdb-secret-key', Token: 'server-token-value', JellyfinEnabled: true, TmdbEnabled: false,
+        Actors: [
+            { Identity: 'jf:' + 'f'.repeat(32), Name: 'Ada <img src=x onerror="window.__pwned=1">', Role: '<b>Rolle</b>', Key: 'k',
+                JellyfinId: 'f', TmdbId: null, InJellyfin: true, InTmdb: false, Sources: ['jellyfin', '<img src=x onerror="window.__pwned=4">'],
+                FileName: '/var/lib/jellyfin/data/smart-xray/references/secret-abc.jpg', Path: 'C:\\secret\\portrait.jpg', Sha256: 'deadbeef',
+                References: [{ Id: 5, Source: 'operator', Rights: '<script>window.__pwned=2</script>', Bytes: 100, Expires: null,
+                    Note: '<img src=x onerror="window.__pwned=3"> /etc/passwd', FileName: '/data/smart-xray/references/hidden.jpg', Sha256: 'cafe' }],
+                Gaps: ['unexpected_future_gap'] },
+            { Identity: 'tmdb:9', Name: 'Ohne Bild', Role: null, Key: 'tm', JellyfinId: null, TmdbId: 9, InJellyfin: false, InTmdb: true,
+                Sources: ['tmdb'], References: [], Gaps: ['tmdb_image_missing'] }
+        ]
+    });
+    const ctx = await referenceAdmin(t, { config: { FaceRecognition: true }, stats: { FaceReady: true }, view });
+    const { el, window } = ctx;
+    await pickItem(ctx);
+    const section = el('references');
+    assert.equal(section.querySelectorAll('img,script,b,iframe').length, 0, 'payload text must never create elements');
+    assert.equal(section.querySelector('[onerror]'), null, 'no event handler attributes from payload data');
+    assert.equal(window.__pwned, undefined, 'no injected code ran');
+    const text = section.textContent;
+    assert.match(text, /Ada <img src=x onerror="window\.__pwned=1">/, 'the malicious name is shown literally');
+    assert.match(text, /Rolle: <b>Rolle<\/b>/);
+    assert.match(text, /Notiz: <img src=x onerror="window\.__pwned=3"> \/etc\/passwd/);
+    assert.match(text, /Unbekannte Quelle/);
+    assert.match(text, /Rechte: nicht ausgewiesen/);
+    const unknownGap = el('reference-actors').querySelector('[data-gap="unexpected_future_gap"]');
+    assert.ok(unknownGap);
+    assert.match(unknownGap.textContent, /Weiterer Grund: unexpected_future_gap/);
+    for (const hidden of ['/var/lib/jellyfin/data/smart-xray/references/secret-abc.jpg', 'C:\\secret\\portrait.jpg',
+        'tmdb-secret-key', 'server-token-value', 'deadbeef', 'hidden.jpg', 'cafe']) {
+        assert.equal(text.includes(hidden), false, 'the view must not display server paths or secrets: ' + hidden);
+    }
+});
+
+test('Reference loading and permission errors are announced in the status region without writes', async t => {
+    const ctx = await referenceAdmin(t, { config: { FaceRecognition: true }, stats: { FaceReady: true }, view: referenceView() });
+    const { el, calls, api } = ctx;
+    let resolveLoad;
+    let rejectLoad;
+    api.getJSON = url => {
+        calls.push(url);
+        if (url.endsWith('/Admin')) return Promise.resolve(api.result);
+        if (url.endsWith('/References')) return new Promise((resolve, reject) => { resolveLoad = resolve; rejectLoad = reject; });
+        return Promise.resolve({ ItemId: item, Entries: [] });
+    };
+    await pickItem(ctx);
+    assert.equal(el('references-result').getAttribute('role'), 'status');
+    assert.match(el('references-result').textContent, /Referenzen werden geladen/);
+    assert.equal(el('references-result').dataset.error, 'false');
+    assert.equal(el('reference-actors').querySelectorAll('article.sxr-actor').length, 0);
+    resolveLoad(referenceView());
+    await settle();
+    assert.equal(el('references-result').textContent, '');
+    assert.equal(el('reference-actors').querySelectorAll('article.sxr-actor').length, 1);
+    assert.equal(el('ref-jellyfin').textContent, 'An');
+
+    el('references-reload').click();
+    await flush();
+    assert.match(el('references-result').textContent, /Referenzen werden geladen/);
+    rejectLoad({ status: 403 });
+    await settle();
+    assert.equal(el('references-result').dataset.error, 'true');
+    assert.match(el('references-result').textContent, /Zugriff auf die Administration fehlt/);
+    assert.equal(el('reference-actors').children.length, 0);
+    assert.equal(el('ref-jellyfin').textContent, '–');
+    assert.equal(posted(calls).length, 0);
+    assert.equal(deleted(calls).length, 0);
+    assert.equal(el('references-reload').disabled, false, 'the list can be reloaded again after an error');
+});
+
+test('Quellen und Lizenzen stay visible with an embedded TMDB logo, exact notices and safe links', async t => {
+    const german = 'Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.';
+    const english = 'This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+    const { el, window, document } = await admin(t, { Tmdb: false, FaceRecognition: false }, { FaceReady: false });
+    const about = el('about');
+    assert.ok(about, 'the Quellen und Lizenzen section exists');
+    assert.equal(about.tagName, 'SECTION');
+    assert.equal(about.hidden, false, 'the attribution is permanently visible');
+    assert.equal(about.closest('[hidden]'), null, 'no hidden ancestor hides the attribution');
+    assert.equal(about.parentElement, document.querySelector('main'), 'the section lives in main');
+    assert.equal(about.parentElement.lastElementChild, about, 'the section is the last block of main, after the existing details');
+    assert.equal(about.previousElementSibling.tagName, 'DETAILS');
+    assert.equal(about.querySelector('h2').textContent, 'Quellen und Lizenzen');
+    assert.equal(el('tools').hidden, true, 'the attribution does not depend on a selected title');
+
+    const logo = about.querySelector('img[alt="TMDB"]');
+    assert.ok(logo, 'the official TMDB logo is present');
+    const source = logo.getAttribute('src');
+    assert.match(source, /^data:image\/svg\+xml;base64,/, 'the logo is embedded locally');
+    assert.doesNotMatch(source, /^https?:/, 'the logo is not hotlinked');
+    assert.equal(about.querySelectorAll('img').length, 1, 'only the embedded logo is used');
+    assert.equal(about.querySelectorAll('img[src^="http"]').length, 0);
+    assert.match(window.atob(source.split(',')[1]), /^<svg[\s>]/);
+    assert.match(logo.getAttribute('style'), /height:1\.5rem/);
+    const logoLink = logo.closest('a');
+    assert.equal(logoLink.getAttribute('href'), 'https://www.themoviedb.org');
+    assert.equal(logoLink.getAttribute('target'), '_blank');
+    assert.equal(logoLink.getAttribute('rel'), 'noopener noreferrer');
+
+    const paragraphs = [...about.querySelectorAll('p')];
+    assert.ok(paragraphs.some(p => p.textContent === german), 'the German notice is exact');
+    const required = paragraphs.find(p => p.textContent === english);
+    assert.ok(required, 'the mandatory English notice is exact');
+    assert.equal(required.getAttribute('lang'), 'en');
+    assert.match(about.textContent, /Smart X-Ray ist nicht von TMDB unterstützt oder zertifiziert/);
+
+    const links = [...about.querySelectorAll('a')];
+    assert.equal(links.length, 3);
+    assert.deepEqual(links.map(link => link.getAttribute('href')).sort(), [
+        'https://www.themoviedb.org',
+        'https://www.themoviedb.org/about/logos-attribution',
+        'https://www.themoviedb.org/api-terms-of-use'
+    ]);
+    for (const link of links) {
+        assert.equal(link.getAttribute('target'), '_blank');
+        assert.deepEqual(link.getAttribute('rel').split(/\s+/).sort(), ['noopener', 'noreferrer']);
+        assert.match(link.getAttribute('href'), /^https:\/\/www\.themoviedb\.org(?:\/|$)/);
+    }
+    assert.equal(about.querySelectorAll('[onerror],[onclick],[onload]').length, 0);
+    assert.equal(about.querySelectorAll('script,iframe').length, 0);
+    assert.doesNotMatch(about.textContent, /api[_-]?key|token|secret/i, 'no credentials are shown in the attribution');
 });

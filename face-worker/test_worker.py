@@ -28,15 +28,41 @@ def tile(image, index=0, columns=1):
 
 
 class WorkerTests(unittest.TestCase):
-    def test_threshold_ambiguous_nearest_and_invalid_scores(self):
+    def test_actor_score_aggregation_threshold_and_margin(self):
         x = np.array([1., 0.])
-        for scores in [(.5, .15), (.73, .65), (.8, .8), (.85, np.nan)]:
-            vectors = np.array([[s, 0] for s in scores])
-            self.assertIsNone(worker.identify(x, ["a", "b"], vectors, .55, .1))
-        bank = np.array([[.66, 0.], [.92, 0.]])
-        self.assertEqual(worker.identify(x, ["a", "b"], bank, .55, .1), ("b", .92))
-        self.assertEqual(worker.identify(x, ["a"], bank[:1], .55, .1), ("a", .66))
+        def identify(keys, scores):
+            return worker.identify(x, keys, np.array([[s, 0.] for s in scores]), .55, .1)
+        # Two different actors too close, a tie, a non-finite score and the absolute floor.
+        self.assertIsNone(identify(["a", "b"], [.73, .65]))
+        self.assertIsNone(identify(["a", "b"], [.80, .80]))
+        self.assertIsNone(identify(["a", "b"], [.85, np.nan]))
+        self.assertIsNone(identify(["a", "b"], [.54, .10]))
+        self.assertIsNone(identify(["a", "a"], [.54, .53]))
         self.assertIsNone(worker.identify(x, [], np.array([]), .55, .1))
+        # Distinct actors need a gap of at least 0.10; the nearest actor wins.
+        self.assertIsNone(identify(["a", "b"], [.74, .65]))
+        self.assertEqual(identify(["a", "b"], [.76, .65]), ("a", .76))
+        self.assertEqual(identify(["a", "b"], [.66, .92]), ("b", .92))
+        self.assertEqual(identify(["a"], [.66]), ("a", .66))
+        self.assertEqual(worker.identify(x, ["a"], np.array([[1.2, 0.]]), .55, .1), ("a", 1.0))
+
+    def test_same_actor_uses_best_image_and_own_images_are_not_runner_up(self):
+        x = np.array([1., 0.])
+        def identify(keys, scores):
+            return worker.identify(x, keys, np.array([[s, 0.] for s in scores]), .55, .1)
+        # The maximum over all images of an actor wins, independent of request order.
+        self.assertEqual(identify(["a", "a", "b"], [.60, .90, .70]), ("a", .90))
+        self.assertEqual(identify(["a", "b", "a"], [.60, .70, .90]), ("a", .90))
+        # a's second image (.85) is not an opposing actor; only b (.60) counts as runner-up.
+        self.assertEqual(identify(["a", "a", "b"], [.90, .85, .60]), ("a", .90))
+        self.assertEqual(identify(["a", "a"], [.90, .85]), ("a", .90))
+        # The margin compares a's best (.82) with b's best (.74), not with .80.
+        self.assertIsNone(identify(["a", "a", "b"], [.82, .80, .74]))
+        # b's best image is the runner-up to a.
+        self.assertEqual(identify(["a", "b", "b"], [.80, .60, .65]), ("a", .80))
+        self.assertIsNone(identify(["a", "b", "b"], [.80, .60, .72]))
+        # A single actor may have many images; no other actor exists to compete with.
+        self.assertEqual(identify(["a"] * 64, [.20] * 63 + [.90]), ("a", .90))
 
     def test_decode_once_per_sheet_invalidation_and_tile_shape(self):
         engine = object.__new__(worker.Engine)
@@ -94,6 +120,90 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(engine.scan({}, ["a", "b"], np.eye(2), .55, .1),
                              (True, [{"key": "a", "score": .88}, {"key": "b", "score": .61}]))
 
+    def test_frame_returns_at_most_eight_matches_with_actor_keys(self):
+        engine = object.__new__(worker.Engine)
+        faces = [[0, 0, 100 - i, 100 - i] for i in range(9)]
+        keys = [f"k{i}" for i in range(8)]
+        vectors = np.eye(8)
+        zero = np.zeros(8)
+        def toward(actor, score=1.):
+            value = zero.copy()
+            value[actor] = score
+            return value
+        # The ninth (smallest) face would match k7 as well, but only the eight largest are processed.
+        features = [toward(i) for i in range(8)] + [toward(7)]
+        with patch.object(engine, "frame", return_value=None), patch.object(
+                engine, "detect", return_value=(None, faces)), patch.object(
+                engine, "feature", side_effect=features) as feature:
+            usable, matches = engine.scan({}, keys, vectors, .55, .1)
+        self.assertTrue(usable)
+        self.assertEqual(feature.call_count, 8)
+        self.assertEqual([m["key"] for m in matches], keys)
+        self.assertEqual(len(matches), 8)
+        self.assertTrue(all(m["score"] == 1. for m in matches))
+
+    def test_limits_allow_64_images_and_64_actors_with_duplicate_keys(self):
+        engine = object.__new__(worker.Engine)
+        # 64 distinct actors with one image each.
+        with patch.object(engine, "portrait", return_value=np.array([1., 0.])):
+            result = engine.process(request([(f"actor{i}", f"/p/{i}.jpg") for i in range(64)], []))
+        self.assertEqual(result, {"ok": True, "referenceCount": 64, "frames": []})
+        # 64 images spread over 33 actors (round robin, duplicate keys are not adjacent).
+        with patch.object(engine, "portrait", return_value=np.array([1., 0.])):
+            result = engine.process(request([(f"actor{i % 33}", f"/p/{i}.jpg") for i in range(64)], []))
+        self.assertEqual(result["referenceCount"], 64)
+        # 32 actors with two images each.
+        refs = [(f"actor{i}", f"/p/{i}.jpg") for i in range(32) for _ in range(2)]
+        self.assertEqual(len(refs), 64)
+        with patch.object(engine, "portrait", side_effect=lambda path: np.array([1., 0.])) as portrait:
+            result = engine.process(request(refs, []))
+        self.assertEqual(result, {"ok": True, "referenceCount": 64, "frames": []})
+        self.assertEqual(portrait.call_count, 64)
+        # One actor with 64 images is allowed as well.
+        with patch.object(engine, "portrait", return_value=np.array([1., 0.])):
+            result = engine.process(request([("a", f"/p/{i}.jpg") for i in range(64)], []))
+        self.assertEqual(result["referenceCount"], 64)
+
+    def test_protocol_rejects_65_actors_or_more_than_64_references(self):
+        engine = object.__new__(worker.Engine)
+        too_many_actors = request([(f"a{i}", f"/p/{i}.jpg") for i in range(65)], [])
+        self.assertEqual(len({p["key"] for p in too_many_actors["portraits"]}), 65)
+        with patch.object(engine, "portrait") as portrait:
+            with self.assertRaises(ValueError):
+                engine.process(too_many_actors)
+            portrait.assert_not_called()
+        # 65 images for exactly 64 actors exceed the image limit, not the actor limit.
+        too_many_images = [("a0", "/p/first.jpg"), ("a0", "/p/second.jpg")]
+        too_many_images += [(f"a{i}", f"/p/{i}.jpg") for i in range(1, 64)]
+        self.assertEqual(len(too_many_images), 65)
+        self.assertEqual(len({key for key, _ in too_many_images}), 64)
+        with self.assertRaises(ValueError):
+            engine.process(request(too_many_images, []))
+        # The protocol error stays terse and the worker recovers for the next line.
+        output = io.StringIO()
+        valid = json.dumps(request([], [])).encode() + b"\n"
+        with contextlib.redirect_stdout(output):
+            worker.run(engine, io.BytesIO(json.dumps(too_many_actors).encode() + b"\n" + valid))
+        self.assertEqual([json.loads(line) for line in output.getvalue().splitlines()],
+                         [{"ok": False, "error": "request"}, {"ok": True, "referenceCount": 0, "frames": []}])
+
+    def test_actor_key_format_duplicates_and_invalid_portrait_paths(self):
+        engine = object.__new__(worker.Engine)
+        valid = ["a", "a", "A-z_09", "x" * 80]
+        def portrait(path):
+            if path in ("", "/missing.jpg"):
+                raise ValueError("invalid file")
+            return np.array([1., 0.])
+        with patch.object(engine, "portrait", side_effect=portrait):
+            result = engine.process(request(
+                [("a", "/ok.jpg"), (valid[2], "/ok2.jpg"), (valid[3], "/ok3.jpg"),
+                 ("b", "/missing.jpg"), ("c", ""), (valid[1], "/ok4.jpg")], []))
+        # Duplicate keys, boundary lengths and malformed paths: only embedded images count.
+        self.assertEqual(result, {"ok": True, "referenceCount": 4, "frames": []})
+        for bad in ["", "x" * 81, "bad key", "a.b", "a/b", "ä", "a\n", 7, None]:
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                engine.process(request([("ok", "/p/a.jpg"), (bad, "/p/b.jpg")], []))
+
     def test_oversized_lines_return_single_error_and_recover(self):
         output = io.StringIO()
         valid = json.dumps(request([], [])).encode()
@@ -145,14 +255,42 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(results["frames"][3]["usable"])
         self.assertFalse(results["frames"][4]["usable"])
 
-    def test_duplicate_reference_and_group_portrait_rejected(self):
-        obj = request([("a", self.first), ("b", self.first)], [tile(self.second)])
-        self.assertEqual(self.engine.process(obj)["frames"][0]["matches"], [])
+    def test_same_actor_multiple_references_and_group_portrait(self):
+        results = self.engine.process(request([("a", self.first), ("a", self.second)],
+                                             [tile(self.first), tile(self.second)]))
+        self.assertEqual(results["referenceCount"], 2)
+        for frame in results["frames"]:
+            self.assertEqual([x["key"] for x in frame["matches"]], ["a"])
+            self.assertGreater(frame["matches"][0]["score"], .65)
         group = np.hstack([cv.imread(str(path)) for path in (self.first, self.second)])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "group.jpg"
             path.write_bytes(cv.imencode(".jpg", group)[1].tobytes())
             self.assertEqual(self.engine.process(request([("g", path)], []))["referenceCount"], 0)
+
+    def test_margin_is_between_actors_not_between_images(self):
+        # Wrong person "b" stays far below a; different views of the same actor still pass.
+        results = self.engine.process(request([("a", self.first), ("b", self.other)],
+                                              [tile(self.first), tile(self.second)]))
+        self.assertEqual(results["referenceCount"], 2)
+        for frame in results["frames"]:
+            self.assertEqual([x["key"] for x in frame["matches"]], ["a"])
+            self.assertGreater(frame["matches"][0]["score"], .65)
+        # Two different actors with the identical reference image are ambiguous (margin 0).
+        ambiguous = self.engine.process(request([("a", self.first), ("b", self.first)], [tile(self.second)]))
+        self.assertEqual(ambiguous["referenceCount"], 2)
+        self.assertEqual(ambiguous["frames"][0]["matches"], [])
+
+    def test_64_references_for_32_actors_with_many_images_for_one_actor(self):
+        refs = [("a", self.first if i % 2 else self.second) for i in range(33)]
+        refs += [(f"b{i}", self.other) for i in range(31)]
+        self.assertEqual(len(refs), 64)
+        self.assertEqual(len({key for key, _ in refs}), 32)
+        results = self.engine.process(request(refs, [tile(self.first), tile(self.second)]))
+        self.assertEqual(results["referenceCount"], 64)
+        for frame in results["frames"]:
+            self.assertEqual([x["key"] for x in frame["matches"]], ["a"])
+            self.assertGreater(frame["matches"][0]["score"], .65)
 
 
 if __name__ == "__main__":

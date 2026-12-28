@@ -49,7 +49,7 @@ public class TmdbStoreTests : IDisposable
         using (var command = connection.CreateCommand())
         {
             command.CommandText = "PRAGMA user_version";
-            Assert.Equal(3L, Convert.ToInt64(command.ExecuteScalar()));
+            Assert.Equal(4L, Convert.ToInt64(command.ExecuteScalar()));
         }
         using (var command = connection.CreateCommand())
         {
@@ -63,6 +63,7 @@ public class TmdbStoreTests : IDisposable
             Assert.Contains("voices", tables);
             Assert.Contains("jobs", tables);
             Assert.Contains("face_windows", tables);
+            Assert.Contains("face_references", tables);
         }
         // The table is additive and survives closing/reopening the store.
         using (var store = new Store(_db)) { }

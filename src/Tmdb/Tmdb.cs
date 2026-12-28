@@ -17,7 +17,7 @@ namespace SmartXRay;
 /// public TMDB hosts, cached in SQLite and exposed to the view layer. It never feeds the
 /// face-recognition pipeline and never stores scenes, appearances or voice data.
 /// </summary>
-public sealed class Tmdb : IDisposable
+public sealed partial class Tmdb : IDisposable
 {
     private const string ApiBase = "https://api.themoviedb.org/3/";
     private const string ImageBase = "https://image.tmdb.org/t/p/w185/";

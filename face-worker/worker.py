@@ -19,6 +19,10 @@ import sys
 
 MIB = 1024 * 1024
 MAX_LINE = 16 * MIB
+MAX_PORTRAITS = 64
+MAX_ACTORS = 64
+MAX_FRAMES = 16
+MAX_MATCHES = 8
 MODELS = {
     "face_detection_yunet_2023mar.onnx":
         "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
@@ -132,21 +136,29 @@ def read_image(info, portrait=False):
 
 
 def identify(feature, keys, vectors, threshold, margin):
-    """Top-1 with an absolute score floor and per-cast runner-up rejection."""
+    """Top-1 with an absolute score floor and a runner-up margin between actors.
+
+    keys is aligned with vectors: several reference images may name the same
+    actor. Each actor is represented by its best matching image, so a second
+    image of the winner can never become its own runner-up.
+    """
     if not keys:
         return None
     scores = vectors @ feature
     if not np.isfinite(scores).all():
         return None
-    best = int(scores.argmax())
-    score = float(scores[best])
+    best = {}
+    for key, value in zip(keys, scores):
+        value = float(value)
+        if key not in best or value > best[key]:
+            best[key] = value
+    ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
+    key, score = ranked[0]
     if score < threshold:
         return None
-    if len(keys) > 1:
-        scores[best] = -math.inf
-        if score - float(scores.max()) < margin:
-            return None
-    return keys[best], min(1., score)
+    if len(ranked) > 1 and score - ranked[1][1] < margin:
+        return None
+    return key, min(1., score)
 
 
 class Engine:
@@ -224,7 +236,7 @@ class Engine:
         found = {}
         usable = len(faces) == 0
         # Bound inference time on crowded shots and prefer larger faces.
-        for face in sorted(faces, key=lambda f: f[2] * f[3], reverse=True)[:8]:
+        for face in sorted(faces, key=lambda f: f[2] * f[3], reverse=True)[:MAX_MATCHES]:
             feature = self.feature(image, face)
             if feature is None:
                 continue
@@ -239,26 +251,32 @@ class Engine:
         check_budget()
         portraits, frames = obj["portraits"], obj["frames"]
         threshold, margin = float(obj["threshold"]), float(obj["margin"])
-        if (not isinstance(portraits, list) or len(portraits) > 32
-                or not isinstance(frames, list) or len(frames) > 16
+        if (not isinstance(portraits, list) or len(portraits) > MAX_PORTRAITS
+                or not isinstance(frames, list) or len(frames) > MAX_FRAMES
                 or not 0.40 <= threshold <= 1 or not 0.01 <= margin <= 1):
             raise ValueError("invalid request")
-        refs = {}
-        seen = set()
+        actors = set()
         for p in portraits:
             key = p["key"]
-            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", key) or key in seen:
+            if not isinstance(key, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", key):
                 raise ValueError("invalid key")
-            seen.add(key)
+            actors.add(key)
+        if len(actors) > MAX_ACTORS:
+            raise ValueError("too many actors")
+        refs = []
+        for p in portraits:
+            key = p["key"]
             try:
                 vec = self.portrait(p["path"])
                 if vec is not None:
-                    refs[key] = vec
+                    refs.append((key, vec))
             except (OSError, ValueError, cv.error):
                 continue
             check_budget()
-        keys = list(refs)
-        vectors = np.array(list(refs.values()), dtype=np.float32)
+        # One score per embedded reference image; keys identify the actor. The
+        # same key may occur several times and different keys may share a path.
+        keys = [key for key, _ in refs]
+        vectors = np.array([vec for _, vec in refs], dtype=np.float32)
         output = []
         for frame in frames:
             time = integer(frame["atMs"], 0, 172_800_000)
@@ -270,7 +288,7 @@ class Engine:
                     pass
             output.append({"atMs": time, "usable": usable, "matches": matches})
             check_budget()
-        return {"ok": True, "referenceCount": len(keys), "frames": output}
+        return {"ok": True, "referenceCount": len(refs), "frames": output}
 
 
 def respond(obj):

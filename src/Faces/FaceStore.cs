@@ -117,9 +117,16 @@ public sealed partial class Store
         }
     }
 
-    private Timeline? FaceEstimates(Media m,Timeline? metadata)
+    private Timeline? FaceEstimates(Media m,Timeline? metadata,out string[] tmdbExtras)
     {
-        var cast=m.Cast.ToDictionary(c=>c.Key);
+        tmdbExtras = [];
+        var local=m.Cast.ToDictionary(c=>c.Key);
+        // TMDB-only extras become face candidates only when their reference source is allowed.
+        // At read time only a produced hit key can reach this map, so cached credits are enough.
+        var credits=TmdbCreditsLocked(m.TmdbKey) ?? [];
+        var extras=credits.GroupBy(c=>TmdbJson.ExtraKey(c.PersonId,c.Role)).ToDictionary(
+            g=>g.Key,g=>new Credit(g.Key,g.First().Name,g.First().Role));
+        var cast=local.Concat(extras.Where(e=>!local.ContainsKey(e.Key))).ToDictionary(e=>e.Key,e=>e.Value);
         using var cmd=Command("SELECT events FROM face_windows WHERE id=@p0 AND matches>0 AND pending=0 ORDER BY startMs",m.Id);
         using var r=cmd.ExecuteReader();
         var rows=new List<Appearance>();
@@ -136,7 +143,13 @@ public sealed partial class Store
             var c=cast[a.Key];
             return identities.TryGetValue((c.Name,c.Role),out var role) ? a with { Key=role.Key } : a;
         }).ToArray();
-        var people=imported.Concat(m.Cast.Where(c=>!identities.ContainsKey((c.Name,c.Role)))).ToArray();
+        var marked=mapped.Where(a=>!local.ContainsKey(a.Key) && extras.ContainsKey(a.Key))
+            .Select(a=>a.Key).Distinct(StringComparer.Ordinal).ToArray();
+        tmdbExtras = marked;
+        var extraPeople=marked.Where(k=>!identities.Values.Any(c=>c.Key==k)).Select(k=>extras[k]).ToArray();
+        var people=imported.Concat(m.Cast.Where(c=>!identities.ContainsKey((c.Name,c.Role))))
+            .Concat(extraPeople.Where(e=>!imported.Any(c=>c.Name==e.Name && c.Role==e.Role)))
+            .ToArray();
         return new("smart-xray/1",metadata?.Edition??("Jellyfin "+m.Id),m.DurationMs,
             "Lokaler Gesichtsabgleich",people,mapped);
     }

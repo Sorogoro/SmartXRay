@@ -21,6 +21,8 @@ public sealed class Settings : BasePluginConfiguration
     public bool LocalAnalysis { get; set; }
     public bool FaceRecognition { get; set; }
     public bool FaceFfmpeg { get; set; }
+    public bool FaceJellyfinReferences { get; set; } = true;
+    public bool FaceTmdbReferences { get; set; }
     public double FaceThreshold { get; set; } = .55;
     public int FaceRamMb { get; set; } = 512;
     public int CpuThreads { get; set; } = 1;
@@ -66,6 +68,7 @@ public sealed class Registration : IPluginServiceRegistrator
         services.AddSingleton<FrameSampler>();
         services.AddSingleton<FaceFrames>();
         services.AddSingleton(_ => FaceEngine.FromEnvironment());
+        services.AddSingleton<FaceReferences>();
         services.AddSingleton<FaceRecognition>();
         services.AddSingleton(_ => Central.FromEnvironment());
         services.AddHostedService<Worker>();

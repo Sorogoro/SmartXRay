@@ -49,6 +49,29 @@
 #sxr-admin .sxr-face-settings fieldset{margin-left:1.95rem}
 #sxr-admin #sxr-selection{margin:.7rem 0;overflow-wrap:anywhere}
 #sxr-admin .sxr-actions{margin-top:.9rem}
+#sxr-admin h3{margin:0;font-size:1.02rem;overflow-wrap:anywhere}
+#sxr-admin .sxr-ref-options{margin:.6rem 0 .3rem;border-inline-start:.2rem solid var(--sxr-line);padding:0 0 .1rem 1rem}
+#sxr-admin .sxr-ref-sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.6rem;margin:.7rem 0}
+#sxr-admin .sxr-ref-sources>div{border:1px solid var(--sxr-line);background:var(--sxr-surface);border-radius:.6rem;padding:.6rem .8rem}
+#sxr-admin .sxr-ref-sources dd{font-size:1.02rem;letter-spacing:0}
+#sxr-admin .sxr-ref-sources dd[data-state=on]{color:#1a7f4b}
+#sxr-admin .sxr-ref-sources dd[data-state=off]{opacity:.7}
+#sxr-admin .sxr-actor{border:1px solid var(--sxr-line);border-radius:.75rem;padding:.85rem 1rem;margin:.7rem 0}
+#sxr-admin .sxr-actor-head{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;flex-wrap:wrap}
+#sxr-admin .sxr-actor-meta{margin:.3rem 0 .45rem;font-size:.9rem;overflow-wrap:anywhere}
+#sxr-admin .sxr-actor code{font-size:.88rem;overflow-wrap:anywhere}
+#sxr-admin .sxr-ref-count,#sxr-admin .sxr-tmdb-only,#sxr-admin .sxr-gap-title{font-size:.9rem}
+#sxr-admin .sxr-tmdb-only{border-inline-start:.2rem solid #aa5ddb;padding-left:.7rem;margin:.45rem 0}
+#sxr-admin .sxr-ref-list,#sxr-admin .sxr-gap-list{margin:.4rem 0;padding-left:1.25rem}
+#sxr-admin .sxr-ref-list li,#sxr-admin .sxr-gap-list li{margin:.35rem 0;overflow-wrap:anywhere}
+#sxr-admin .sxr-ref-list button{margin-left:.45rem;padding:.3rem .6rem;font-size:.85rem}
+#sxr-admin .sxr-gap-title{margin:.45rem 0 .1rem;font-weight:600}
+#sxr-admin .sxr-upload{border-top:1px dashed var(--sxr-line);margin-top:.65rem;padding-top:.6rem}
+#sxr-admin .sxr-upload .sxr-inline{margin-top:.5rem}
+#sxr-admin .sxr-upload input[type=file]{padding:.4rem}
+#sxr-admin .sxr-about{margin-top:1.4rem}
+#sxr-admin .sxr-about p{margin:.45rem 0}
+#sxr-admin .sxr-tmdb-credit img{display:block}
 </style>
 <div data-role="content">
 <main class="content-primary sxr-wrap">
@@ -73,6 +96,7 @@
             <div><dt>Szenenserver</dt><dd id="sxr-remote-state"></dd></div>
             <div><dt>TMDB</dt><dd id="sxr-tmdb-state"></dd></div>
             <div><dt>Gesichtserkennung</dt><dd id="sxr-face-state"></dd></div>
+            <div><dt>Referenzquellen</dt><dd id="sxr-reference-state"></dd></div>
             <div><dt>Geprüfte Zeitfenster</dt><dd id="sxr-face-windows"></dd></div>
             <div><dt>Erkannte Auftritte</dt><dd id="sxr-face-matches"></dd></div>
         </dl>
@@ -104,12 +128,20 @@
                         <p id="sxr-face-warning" role="status" data-error="true" hidden>Die Gesichtserkennung ist noch nicht eingerichtet. Auf dem Server das Hilfsprogramm und beide Modelle gemäß „Gesichter.md“ installieren.</p>
                         <label class="sxr-option"><input name="faceFfmpeg" type="checkbox">Bei fehlenden Trickplay-Bildern FFmpeg verwenden
                             <small>Wenn Vorschauen fehlen oder unlesbar sind, bis zu vier Einzelbilder pro Minute aus der Videodatei lesen. Das kann die Serverlast erhöhen.</small></label>
+                        <div class="sxr-ref-options" id="sxr-reference-options">
+                            <p class="sxr-hint">Referenzquellen für den Gesichtsabgleich – nur wirksam bei aktivierter Gesichtserkennung.</p>
+                            <label class="sxr-option"><input name="faceJellyfinReferences" type="checkbox">Jellyfin-Porträts und Altbestand als Referenzen verwenden
+                                <small>Herkunft nicht verifiziert: Jellyfin-Personenbilder und vorhandene Porträts aus dem Smart-X-Ray-Altbestand können aus fremden Quellen stammen. Der Betreiber prüft die Rechte vor der Nutzung. Die Quelle ist hier abschaltbar.</small></label>
+                            <label class="sxr-option"><input name="faceTmdbReferences" type="checkbox">TMDB-Porträts zusätzlich als Referenzen verwenden (Standard: aus)
+                                <small>Nur nach ausdrücklicher schriftlicher TMDB-Freigabe für den biometrischen Abgleich und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1. Ohne beides bleibt die Quelle wirkungslos; es werden keine TMDB-Referenzen geladen. Die TMDB-Anzeige von Besetzung und Porträts bleibt davon unabhängig.</small></label>
+                        </div>
                         <div class="sxr-grid">
                             <label>Mindestähnlichkeit (Kosinus)<input name="faceThreshold" required type="number" min="0.5" max="0.85" step="any" value="0.55" aria-describedby="sxr-similarity"></label>
                             <label>RAM für Gesichtserkennung in MiB<input name="faceRamMb" required type="number" min="256" max="2048" value="512"></label>
                         </div>
                         <p class="sxr-hint" id="sxr-similarity">0,50 bis 0,85 · Höhere Werte verlangen stärkere Ähnlichkeit zum Porträt. Startwert 0,55.</p>
                     </fieldset>
+                    <p id="sxr-ref-tmdb-warning" role="status" data-error="true" hidden></p>
                 </div>
                 <label class="sxr-option"><input name="throttle" type="checkbox">Analyse bei aktiven Streams drosseln</label>
                 <label class="sxr-option"><input name="hardware" type="checkbox">Hardwarebeschleunigung versuchen</label>
@@ -149,6 +181,28 @@
                 </fieldset>
                 <p role="status" id="sxr-face-result"></p>
             </form>
+            <section class="sxr-box" id="sxr-references" aria-labelledby="sxr-references-title">
+                <div class="sxr-inline">
+                    <h2 id="sxr-references-title">Gesichtsreferenzen</h2>
+                    <button type="button" id="sxr-references-reload" disabled>Liste neu laden</button>
+                </div>
+                <p class="sxr-hint">Referenzbilder sind die Vorlagen für den lokalen Gesichtsabgleich. Ohne nutzbare Referenz erscheint eine Person nicht als Gesichtstreffer. Referenzen allein belegen keine Anwesenheit; geschätzte Treffer benötigen weiterhin zwei bestätigende Beobachtungen.</p>
+                <dl class="sxr-ref-sources" aria-label="Quellenstatus der Gesichtsreferenzen">
+                    <div><dt>Jellyfin/Altbestand</dt><dd id="sxr-ref-jellyfin">–</dd></div>
+                    <div><dt>TMDB-Referenzen</dt><dd id="sxr-ref-tmdb">–</dd></div>
+                    <div><dt>TMDB-Freigabe</dt><dd id="sxr-ref-permission">–</dd></div>
+                    <div><dt>TMDB-Schlüssel</dt><dd id="sxr-ref-key">–</dd></div>
+                </dl>
+                <div class="sxr-inline sxr-actions">
+                    <button type="button" id="sxr-tmdb-load" disabled>TMDB-Referenzen laden</button>
+                    <button type="button" id="sxr-tmdb-delete" disabled>Alle TMDB-Referenzen löschen</button>
+                    <button type="button" id="sxr-references-reset" disabled>Gesichtsergebnisse verwerfen</button>
+                </div>
+                <p class="sxr-hint" id="sxr-tmdb-load-hint"></p>
+                <p class="sxr-hint" id="sxr-tmdb-delete-hint">„Alle TMDB-Referenzen löschen“ entfernt ausschließlich von TMDB geladene Referenzen (z. B. nach Widerruf der Freigabe). Admin-Uploads und Jellyfin-Porträts bleiben erhalten; der Server setzt alle Gesichtsergebnisse zurück (auch vorgemerkte und laufende Prüfungen). Die Aktion ist auch ohne TMDB-Freigabe möglich.</p>
+                <p role="status" id="sxr-references-result"></p>
+                <div id="sxr-reference-actors"></div>
+            </section>
             <form class="sxr-box" id="sxr-import">
                 <h2>Szenen importieren</h2>
                 <p class="sxr-hint">Nur zulässig bereitgestellte Daten für die ausgewählte Fassung verwenden. Der Import kann vorhandene Szenendaten ersetzen.</p>
@@ -185,6 +239,19 @@
             </form>
         </div>
     </details>
+    <section class="sxr-box sxr-about" id="sxr-about" aria-labelledby="sxr-about-title">
+        <h2 id="sxr-about-title">Quellen und Lizenzen</h2>
+        <div class="sxr-tmdb-credit">
+            <p>
+                <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNDg5LjA0IDM1LjQiPjxkZWZzPjxzdHlsZT4uY2xzLTF7ZmlsbDp1cmwoI2xpbmVhci1ncmFkaWVudCk7fTwvc3R5bGU+PGxpbmVhckdyYWRpZW50IGlkPSJsaW5lYXItZ3JhZGllbnQiIHkxPSIxNy43IiB4Mj0iNDg5LjA0IiB5Mj0iMTcuNyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzkwY2VhMSIvPjxzdG9wIG9mZnNldD0iMC41NiIgc3RvcC1jb2xvcj0iIzNjYmVjOSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzAwYjNlNSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5Bc3NldCA1PC90aXRsZT48ZyBpZD0iTGF5ZXJfMiIgZGF0YS1uYW1lPSJMYXllciAyIj48ZyBpZD0iTGF5ZXJfMS0yIiBkYXRhLW5hbWU9IkxheWVyIDEiPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTI5My41LDBoOC45bDguNzUsMjMuMmguMUwzMjAuMTUsMGg4LjM1TDMxMy45LDM1LjRoLTYuMjVabTQ2LjYsMGg3LjhWMzUuNGgtNy44Wm0yMi4yLDBoMjQuMDVWNy4ySDM3MC4xdjYuNmgxNS4zNVYyMUgzNzAuMXY3LjJoMTcuMTV2Ny4ySDM2Mi4zWm01NSwwSDQyOWEzMy41NCwzMy41NCwwLDAsMSw4LjA3LDFBMTguNTUsMTguNTUsMCwwLDEsNDQzLjc1LDRhMTUuMSwxNS4xLDAsMCwxLDQuNTIsNS41M0ExOC41LDE4LjUsMCwwLDEsNDUwLDE3LjhhMTYuOTEsMTYuOTEsMCwwLDEtMS42Myw3LjU4LDE2LjM3LDE2LjM3LDAsMCwxLTQuMzcsNS41LDE5LjUyLDE5LjUyLDAsMCwxLTYuMzUsMy4zN0EyNC41OSwyNC41OSwwLDAsMSw0MzAsMzUuNEg0MTcuMjlabTcuODEsMjguMmg0YTIxLjU3LDIxLjU3LDAsMCwwLDUtLjU1LDEwLjg3LDEwLjg3LDAsMCwwLDQtMS44Myw4LjY5LDguNjksMCwwLDAsMi42Ny0zLjM0LDExLjkyLDExLjkyLDAsMCwwLDEtNS4wOCw5Ljg3LDkuODcsMCwwLDAtMS00LjUyLDksOSwwLDAsMC0yLjYyLTMuMTgsMTEuNjgsMTEuNjgsMCwwLDAtMy44OC0xLjg4LDE3LjQzLDE3LjQzLDAsMCwwLTQuNjctLjYyaC00LjZaTTQ2MS4yNCwwaDEzLjJhMzQuNDIsMzQuNDIsMCwwLDEsNC42My4zMiwxMi45LDEyLjksMCwwLDEsNC4xNywxLjMsNy44OCw3Ljg4LDAsMCwxLDMsMi43M0E4LjM0LDguMzQsMCwwLDEsNDg3LjM5LDlhNy40Miw3LjQyLDAsMCwxLTEuNjcsNSw5LjI4LDkuMjgsMCwwLDEtNC40MywyLjgydi4xYTEwLDEwLDAsMCwxLDMuMTgsMSw4LjM4LDguMzgsMCwwLDEsMi40NSwxLjg1LDcuNzksNy43OSwwLDAsMSwxLjU3LDIuNjIsOS4xNiw5LjE2LDAsMCwxLC41NSwzLjIsOC41Miw4LjUyLDAsMCwxLTEuMiw0LjY4LDkuNDIsOS40MiwwLDAsMS0zLjEsMywxMy4zOCwxMy4zOCwwLDAsMS00LjI3LDEuNjUsMjMuMTEsMjMuMTEsMCwwLDEtNC43My41aC0xNC41Wk00NjksMTQuMTVoNS42NWE4LjE2LDguMTYsMCwwLDAsMS43OC0uMkE0Ljc4LDQuNzgsMCwwLDAsNDc4LDEzLjNhMy4zNCwzLjM0LDAsMCwwLDEuMTMtMS4yLDMuNjMsMy42MywwLDAsMCwuNDItMS44LDMuMjIsMy4yMiwwLDAsMC0uNDctMS44MiwzLjMzLDMuMzMsMCwwLDAtMS4yMy0xLjEzLDUuNzcsNS43NywwLDAsMC0xLjctLjU4LDEwLjc5LDEwLjc5LDAsMCwwLTEuODUtLjE3SDQ2OVptMCwxNC42NWg3YTguOTEsOC45MSwwLDAsMCwxLjgzLS4yLDQuNzgsNC43OCwwLDAsMCwxLjY3LS43LDQsNCwwLDAsMCwxLjIzLTEuMywzLjcxLDMuNzEsMCwwLDAsLjQ3LTIsMy4xMywzLjEzLDAsMCwwLS42Mi0yQTQsNCwwLDAsMCw0NzksMjEuNDUsNy44Myw3LjgzLDAsMCwwLDQ3NywyMC45YTE1LjEyLDE1LjEyLDAsMCwwLTIuMDUtLjE1SDQ2OVptLTI2NSw2LjUzSDI3MWExNy42NiwxNy42NiwwLDAsMCwxNy42Ni0xNy42NmgwQTE3LjY3LDE3LjY3LDAsMCwwLDI3MSwwSDIwNC4wNkExNy42NywxNy42NywwLDAsMCwxODYuNCwxNy42N2gwQTE3LjY2LDE3LjY2LDAsMCwwLDIwNC4wNiwzNS4zM1pNMTAuMSw2LjlIMFYwSDI4VjYuOUgxNy45VjM1LjRIMTAuMVpNMzksMGg3LjhWMTMuMkg2MS45VjBoNy44VjM1LjRINjEuOVYyMC4xSDQ2Ljc1VjM1LjRIMzlaTTgwLjIsMGgyNFY3LjJIODh2Ni42aDE1LjM1VjIxSDg4djcuMmgxNy4xNXY3LjJoLTI1Wm01NSwwSDE0N2w4LjE1LDIzLjFoLjFMMTYzLjQ1LDBIMTc1LjJWMzUuNGgtNy44VjguMjVoLS4xTDE1OCwzNS40aC01Ljk1bC05LTI3LjE1SDE0M1YzNS40aC03LjhaIi8+PC9nPjwvZz48L3N2Zz4=" alt="TMDB" style="height:1.5rem;width:auto;max-width:100%">
+                </a>
+            </p>
+            <p class="sxr-hint">Besetzung und Bilder teilweise von TMDB. Nicht von TMDB unterstützt oder zertifiziert.</p>
+            <p lang="en">This program uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+            <p class="sxr-hint">Smart X-Ray ist nicht von TMDB unterstützt oder zertifiziert. TMDB-Daten und -Bilder unterliegen den <a href="https://www.themoviedb.org/api-terms-of-use" target="_blank" rel="noopener noreferrer">TMDB-API-Bedingungen</a>. Das unveränderte TMDB-Logo stammt von <a href="https://www.themoviedb.org/about/logos-attribution" target="_blank" rel="noopener noreferrer">TMDB Logos &amp; Attribution</a> (Abruf 28.12.2026) und ist lokal eingebettet.</p>
+        </div>
+    </section>
 </main>
 </div>
 <script>
@@ -198,6 +265,9 @@
     const format = number => Number(number).toLocaleString('de-DE', { maximumFractionDigits: 1 });
     const compact = id => id.replaceAll('-', '').toLowerCase();
     const isId = id => /^(?:[a-f\d]{32}|[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/i.test(id);
+    const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;
+    const REFERENCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    const REFERENCE_DEFAULTS = { faceJellyfinReferences: true, faceTmdbReferences: false };
 
     function report(id, text = '', error = false) {
         const node = el(id);
@@ -216,10 +286,23 @@
         type: 'POST', url: ApiClient.getUrl('SmartXRay/' + path),
         data: JSON.stringify(body), contentType: 'application/json'
     });
+    const post = path => ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SmartXRay/' + path) });
+    const del = path => ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('SmartXRay/' + path) });
 
     let canRunFaces = false;
     let faceReady = false;
-    function statistics(s, config, tmdb) {
+    let referencePermitted = false;
+    let referenceConfigured = false;
+    function referenceSummary(config) {
+        if (!config.enabled || !config.faceRecognition) return 'Aus';
+        const jellyfin = config.faceJellyfinReferences === false ? 'Jellyfin/Altbestand aus' : 'Jellyfin/Altbestand an';
+        const tmdb = config.faceTmdbReferences !== true ? 'TMDB aus'
+            : !referencePermitted ? 'TMDB wirkungslos (Freigabe fehlt)'
+            : !referenceConfigured ? 'TMDB wirkungslos (Schlüssel fehlt)'
+            : 'TMDB an';
+        return jellyfin + ' · ' + tmdb;
+    }
+    function statistics(s, config, tmdb, references) {
         for (const key of ['hits', 'withScenes', 'missing', 'pending']) el(key).textContent = format(s[key]);
         const total = s.hits + s.misses;
         el('rate').textContent = total ? format(s.hits * 100 / total) + ' % von ' + format(total) + ' Abrufen' : 'Noch keine Abrufe';
@@ -237,14 +320,18 @@
         faceReady = s.faceReady === true;
         const enabled = config.enabled && config.faceRecognition;
         canRunFaces = enabled && faceReady;
+        referencePermitted = references?.tmdbPermitted === true;
+        referenceConfigured = references?.tmdbConfigured === true;
         el('face-state').textContent = enabled ? (faceReady ? 'Eingerichtet' : 'Einrichtung fehlt') : 'Aus';
+        el('reference-state').textContent = referenceSummary(config);
         el('face-windows').textContent = format(s.faceWindows ?? 0);
         el('face-matches').textContent = format(s.faceMatches ?? 0);
         checkSources();
         el('overview').hidden = false;
     }
 
-    const flags = ['enabled', 'sidecars', 'remote', 'tmdb', 'localAnalysis', 'hardware', 'throttle', 'faceRecognition', 'faceFfmpeg'];
+    const flags = ['enabled', 'sidecars', 'remote', 'tmdb', 'localAnalysis', 'hardware', 'throttle', 'faceRecognition',
+        'faceFfmpeg', 'faceJellyfinReferences', 'faceTmdbReferences'];
     const numbers = ['cpuThreads', 'ramMb', 'gpuIndex', 'dutyPercent', 'requestsPerMinute', 'faceThreshold', 'faceRamMb'];
     const field = name => settings.elements.namedItem(name);
     const faces = el('faces');
@@ -261,10 +348,26 @@
             ? 'Nur das 60-Sekunden-Fenster an dieser Position prüfen. Vorhandene Zeitachsen haben Vorrang.'
             : checked && !faceReady ? 'Zuerst die lokale Gesichtserkennung auf dem Server einrichten.'
             : 'Zuerst Smart X-Ray und die lokale Gesichtserkennung aktivieren und speichern.';
+        const tmdbReferences = field('faceTmdbReferences').checked;
+        const warning = el('ref-tmdb-warning');
+        const prefix = checked ? '' : 'Die Gesichtserkennung ist ausgeschaltet; die Referenzquellen sind derzeit wirkungslos. ';
+        if (tmdbReferences && !referencePermitted) {
+            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet, aber die Freigabe fehlt: Die schriftliche TMDB-Freigabe für den biometrischen Abgleich ist nicht bestätigt oder die Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 ist nicht gesetzt. Es werden keine TMDB-Referenzen geladen.';
+            warning.hidden = false;
+        } else if (tmdbReferences && !referenceConfigured) {
+            warning.textContent = prefix + 'TMDB-Referenzen sind eingeschaltet und freigegeben, aber auf dem Server ist kein TMDB-Schlüssel hinterlegt. Ohne Schlüssel werden keine TMDB-Referenzen geladen.';
+            warning.hidden = false;
+        } else {
+            warning.textContent = '';
+            warning.hidden = true;
+        }
     }
     settings.addEventListener('change', checkSources);
     function populate(config, libraries) {
-        for (const key of flags) field(key).checked = config[key];
+        for (const key of flags) {
+            const value = config[key];
+            field(key).checked = value === undefined ? REFERENCE_DEFAULTS[key] === true : value === true;
+        }
         checkSources();
         for (const key of numbers) field(key).value = config[key] ?? field(key).defaultValue;
         field('minConfidence').value = Number((100 * config.minConfidence).toFixed(8));
@@ -288,7 +391,7 @@
         el('refresh').disabled = true;
         try {
             const info = await read('Admin');
-            statistics(info.stats, info.settings, info.tmdb);
+            statistics(info.stats, info.settings, info.tmdb, info.faceReferences);
             if (full || el('fields').disabled) populate(info.settings, info.libraries);
             report('status');
         } catch {
@@ -322,6 +425,7 @@
             if (!payload.faceRecognition) field('faceFfmpeg').checked = false;
             report('save-result', 'Einstellungen gespeichert.');
             await refresh();
+            if (selected) await loadReferences(selected, generation, { quiet: true });
         } catch {
             report('save-result', 'Speichern fehlgeschlagen. Eingaben und Serverkonfiguration prüfen.', true);
         } finally {
@@ -331,18 +435,25 @@
 
     let generation = 0;
     let selected = null;
+    let currentReferences = null;
+    let referencesLoading = false;
+    let referenceBusy = false;
     const voice = el('voice').elements;
     function resetItem() {
         generation++;
         selected = null;
+        currentReferences = null;
+        referenceBusy = false;
+        referencesLoading = false;
         el('tools').hidden = true;
         el('selection').textContent = '';
         el('voice').reset();
         el('import').reset();
         faces.reset();
         faceRequest = null;
+        clearReferencesView();
         checkSources();
-        for (const section of ['voice', 'import', 'search', 'face']) report(section + '-result');
+        for (const section of ['voice', 'import', 'search', 'face', 'references']) report(section + '-result');
     }
 
     async function readRoles(id, current) {
@@ -371,12 +482,452 @@
         el('selection').textContent = 'Jellyfin-ID · ' + id;
         el('voice-fields').disabled = true;
         el('tools').hidden = false;
+        syncReferenceControls();
         try {
-            await readRoles(id, current);
+            await Promise.all([readRoles(id, current), loadReferences(id, current)]);
         } catch {
             if (current === generation) report('voice-result', 'Besetzung nicht abrufbar. Bibliotheksfreigabe prüfen.', true);
         }
     }
+
+    const gapLabels = {
+        no_references: 'Keine Referenz gespeichert oder auffindbar.',
+        jellyfin_disabled: 'Jellyfin-Porträts und Altbestand sind als Quelle ausgeschaltet.',
+        jellyfin_image_missing: 'Kein lokales Jellyfin-Porträt und kein Altbestand vorhanden.',
+        tmdb_disabled: 'TMDB-Referenzen sind als Quelle ausgeschaltet.',
+        tmdb_permission: 'Keine schriftliche TMDB-Freigabe bestätigt (SMARTXRAY_TMDB_FACE_REFERENCES=1 fehlt).',
+        tmdb_key_missing: 'TMDB-Schlüssel fehlt auf dem Server.',
+        tmdb_image_missing: 'TMDB hat kein Porträt zu dieser Person.'
+    };
+    const sourceLabels = {
+        operator: 'Admin-Upload',
+        tmdb: 'TMDB',
+        jellyfin: 'Jellyfin',
+        'jellyfin-cache': 'Jellyfin-Altbestand'
+    };
+    const rightsLabels = {
+        'operator-confirmed': 'vom Betreiber bestätigt',
+        'tmdb-written-permission-attested': 'schriftliche TMDB-Freigabe bestätigt',
+        'library-origin-unverified': 'Herkunft nicht verifiziert'
+    };
+    // Build every dynamic node through textContent. Reference metadata and notes are
+    // operator/TMDB supplied data and must never be parsed as HTML.
+    function node(tag, text, className) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined && text !== null) element.textContent = String(text);
+        return element;
+    }
+    function sourceLabel(source) {
+        return sourceLabels[source] || 'Unbekannte Quelle';
+    }
+    function rightsLabel(rights) {
+        return rightsLabels[rights] || 'nicht ausgewiesen';
+    }
+    function formatBytes(bytes) {
+        const size = Number(bytes);
+        if (!Number.isFinite(size) || size < 0) return 'Größe unbekannt';
+        if (size < 1024) return size + ' B';
+        if (size < 1048576) return format(size / 1024) + ' KiB';
+        return format(size / 1048576) + ' MiB';
+    }
+    function formatExpiry(expires) {
+        if (expires === null || expires === undefined || expires === '') return 'Kein Ablauf';
+        const seconds = Number(expires);
+        if (!Number.isFinite(seconds) || seconds <= 0) return 'Ablauf unbekannt';
+        const date = new Date(seconds * 1000);
+        if (Number.isNaN(date.getTime())) return 'Ablauf unbekannt';
+        return 'Gültig bis ' + date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
+    }
+    function tmdbHint(view) {
+        if (!view) return '';
+        if (view.tmdbEnabled === true && view.tmdbPermitted === true && view.tmdbConfigured === true) {
+            return 'Lädt fehlende TMDB-Porträts für Akteure mit TMDB-ID. Nur mit ausdrücklicher schriftlicher TMDB-Freigabe und gesetzter Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1; die TMDB-Anzeige bleibt unabhängig.';
+        }
+        if (view.tmdbEnabled !== true) return 'TMDB-Referenzen sind für die Gesichtserkennung ausgeschaltet. Zuerst in den Einstellungen „TMDB-Porträts zusätzlich als Referenzen verwenden“ aktivieren und speichern.';
+        if (view.tmdbPermitted !== true) return 'Keine Freigabe: Ohne ausdrückliche schriftliche TMDB-Freigabe und die Server-Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 werden keine TMDB-Referenzen geladen.';
+        return 'TMDB-Schlüssel fehlt auf dem Server. Ohne Schlüssel werden keine TMDB-Referenzen geladen.';
+    }
+    function syncReferenceControls() {
+        const view = currentReferences;
+        const tmdbAllowed = !!view && view.tmdbEnabled === true && view.tmdbPermitted === true && view.tmdbConfigured === true;
+        el('tmdb-load').disabled = !tmdbAllowed || referenceBusy;
+        el('references-reset').disabled = referenceBusy || !selected;
+        // Cleanup after a revoked permission must stay available regardless of the TMDB gates.
+        el('tmdb-delete').disabled = referenceBusy || !selected;
+        el('references-reload').disabled = referenceBusy || referencesLoading || !selected;
+        el('tmdb-load-hint').textContent = tmdbHint(view);
+        const container = el('reference-actors');
+        for (const button of container.querySelectorAll('button')) button.disabled = referenceBusy;
+        for (const input of container.querySelectorAll('input')) input.disabled = referenceBusy;
+    }
+    function clearReferencesView() {
+        for (const key of ['ref-jellyfin', 'ref-tmdb', 'ref-permission', 'ref-key']) {
+            const state = el(key);
+            state.textContent = '–';
+            delete state.dataset.state;
+        }
+        el('reference-actors').replaceChildren();
+        syncReferenceControls();
+    }
+    function renderReferences(view) {
+        const states = [
+            ['ref-jellyfin', view.jellyfinEnabled === true, 'An', 'Aus'],
+            ['ref-tmdb', view.tmdbEnabled === true, 'An', 'Aus'],
+            ['ref-permission', view.tmdbPermitted === true, 'Erteilt', 'Fehlt'],
+            ['ref-key', view.tmdbConfigured === true, 'Vorhanden', 'Fehlt']
+        ];
+        for (const [key, on, yes, no] of states) {
+            const state = el(key);
+            state.textContent = on ? yes : no;
+            state.dataset.state = on ? 'on' : 'off';
+        }
+        const actors = Array.isArray(view.actors) ? view.actors : [];
+        const limit = Number(view.maxReferencesPerActor);
+        const max = Number.isInteger(limit) && limit > 0 ? limit : 8;
+        const container = el('reference-actors');
+        container.replaceChildren();
+        if (!actors.length) {
+            container.append(node('p', 'Keine Akteure für diesen Titel gefunden. Zuerst Besetzung importieren oder die TMDB-Anzeige aktivieren und die Liste neu laden.', 'sxr-hint sxr-empty'));
+        } else {
+            for (const actor of actors) {
+                if (actor && typeof actor === 'object') container.append(renderActor(actor, max));
+            }
+        }
+        syncReferenceControls();
+    }
+    function renderActor(actor, max) {
+        const identity = typeof actor.identity === 'string' ? actor.identity : '';
+        const name = typeof actor.name === 'string' && actor.name.trim() ? actor.name : 'Unbenannte Person';
+        const role = typeof actor.role === 'string' && actor.role.trim() ? actor.role : '';
+        const references = Array.isArray(actor.references) ? actor.references : [];
+        const sourceNames = Array.from(new Set((Array.isArray(actor.sources) ? actor.sources : []).map(sourceLabel)));
+        const gaps = Array.isArray(actor.gaps) ? actor.gaps : [];
+        const article = node('article', null, 'sxr-actor');
+        article.dataset.identity = identity;
+        const head = node('div', null, 'sxr-actor-head');
+        head.append(node('h3', name), node('span', 'Referenzen: ' + references.length + ' von max. ' + max, 'sxr-ref-count'));
+        article.append(head);
+        const meta = node('p', null, 'sxr-actor-meta');
+        meta.append(node('span', 'Rolle: ' + (role || 'ohne Angabe')), ' · ', node('span', 'Identität: '), node('code', identity || 'unbekannt'), ' · ', node('span', 'Quellen: ' + (sourceNames.length ? sourceNames.join(', ') : 'keine')));
+        article.append(meta);
+        if (actor.inTmdb === true && actor.inJellyfin !== true) {
+            article.dataset.tmdbOnly = 'true';
+            article.append(node('p', 'Nur TMDB-Zusatzperson: Sie erscheint ausschließlich als geschätzter Treffer und nicht automatisch als anwesend.', 'sxr-tmdb-only'));
+        }
+        if (references.length) {
+            const list = node('ul', null, 'sxr-ref-list');
+            for (const ref of references) {
+                if (!ref || typeof ref !== 'object') continue;
+                const entry = node('li', null, 'sxr-ref');
+                const source = typeof ref.source === 'string' ? ref.source : '';
+                entry.dataset.source = source;
+                if (ref.id !== null && ref.id !== undefined) entry.dataset.referenceId = String(ref.id);
+                entry.append(
+                    node('span', sourceLabel(source), 'sxr-ref-source'), ' · ',
+                    node('span', 'Rechte: ' + rightsLabel(ref.rights), 'sxr-ref-rights'), ' · ',
+                    node('span', formatBytes(ref.bytes), 'sxr-ref-size'), ' · ',
+                    node('span', formatExpiry(ref.expires), 'sxr-ref-expiry'));
+                if (typeof ref.note === 'string' && ref.note.trim()) entry.append(' · ', node('span', 'Notiz: ' + ref.note, 'sxr-ref-note'));
+                const managed = (source === 'operator' || source === 'tmdb') && ref.id !== null && ref.id !== undefined && /^\d+$/.test(String(ref.id));
+                if (managed) {
+                    const button = node('button', 'Löschen', 'sxr-ref-delete');
+                    button.type = 'button';
+                    button.dataset.identity = identity;
+                    button.dataset.delete = String(ref.id);
+                    button.setAttribute('aria-label', 'Referenz „' + sourceLabel(source) + '“ für ' + name + ' löschen');
+                    button.onclick = () => { void removeReference(actor, ref); };
+                    entry.append(' ', button);
+                }
+                list.append(entry);
+            }
+            article.append(list);
+        }
+        if (gaps.length) {
+            const wrap = node('div', null, 'sxr-gaps');
+            wrap.append(node('p', 'Keine nutzbare Referenz – Gründe:', 'sxr-gap-title'));
+            const list = node('ul', null, 'sxr-gap-list');
+            for (const gap of gaps) {
+                const code = typeof gap === 'string' ? gap : '';
+                const entry = node('li', gapLabels[code] || ('Weiterer Grund: ' + (code || 'unbekannt')));
+                entry.dataset.gap = code;
+                list.append(entry);
+            }
+            wrap.append(list);
+            article.append(wrap);
+        } else if (!references.length) {
+            article.append(node('p', 'Keine nutzbare Referenz vorhanden.', 'sxr-hint'));
+        }
+        const form = node('form', null, 'sxr-upload');
+        form.dataset.identity = identity;
+        form.noValidate = true;
+        const fileLabel = node('label', 'Referenzbild (JPEG, PNG oder WebP, max. 8 MiB)');
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.name = 'image';
+        file.accept = REFERENCE_TYPES.join(',');
+        file.required = true;
+        fileLabel.append(file);
+        const noteLabel = node('label', 'Notiz (optional, max. 300 Zeichen)');
+        const note = document.createElement('input');
+        note.type = 'text';
+        note.name = 'note';
+        note.maxLength = 300;
+        note.autocomplete = 'off';
+        noteLabel.append(note);
+        const confirmLabel = node('label', null, 'sxr-option sxr-confirm');
+        const rights = document.createElement('input');
+        rights.type = 'checkbox';
+        rights.name = 'rightsConfirmed';
+        rights.required = true;
+        confirmLabel.append(rights, 'Ich habe die Rechte für dieses Bild geprüft und bestätige, dass ich es für den biometrischen Abgleich verwenden darf.');
+        const actions = node('div', null, 'sxr-inline sxr-actions');
+        const submit = node('button', 'Referenz hochladen', 'sxr-primary');
+        submit.type = 'submit';
+        actions.append(submit);
+        form.append(fileLabel, noteLabel, confirmLabel, actions);
+        form.onsubmit = event => { event.preventDefault(); void uploadReference(form, actor); };
+        article.append(form);
+        return article;
+    }
+    function referenceFailure(reason, action) {
+        const status = reason?.status;
+        if (action === 'tmdb-delete') {
+            if (status === 404) return 'Der Server unterstützt das Löschen aller TMDB-Referenzen nicht. Plugin aktualisieren.';
+            if (status === 401 || status === 403) return 'Zugriff auf die Administration fehlt. Anmeldung und Adminrechte prüfen.';
+            return 'TMDB-Referenzen konnten nicht gelöscht werden. Serververbindung und Adminrechte prüfen.';
+        }
+        if (status === 400) return action === 'upload'
+            ? 'Upload abgelehnt: Bild ungültig oder Rechtebestätigung fehlt. Bitte JPEG, PNG oder WebP prüfen.'
+            : 'Anfrage wurde als ungültig abgelehnt.';
+        if (status === 413) return 'Die Datei überschreitet 8 MiB.';
+        if (status === 409) return action === 'tmdb'
+            ? 'TMDB-Referenzen sind nicht freigegeben oder nicht konfiguriert. Schriftliche Freigabe, Umgebungsvariable SMARTXRAY_TMDB_FACE_REFERENCES=1 und Schlüssel prüfen.'
+            : action === 'upload'
+            ? 'Grenze erreicht: Pro Person sind höchstens 8 Referenzen gespeichert. Zuerst eine bestehende Referenz löschen.'
+            : 'Aktion ist derzeit nicht möglich.';
+        if (status === 404) return action === 'delete'
+            ? 'Referenz wurde nicht gefunden. Die Liste wurde möglicherweise bereits aktualisiert.'
+            : 'Akteur oder Titel nicht gefunden. Bitte die Liste neu laden.';
+        if (status === 401 || status === 403) return 'Zugriff auf die Administration fehlt. Anmeldung und Adminrechte prüfen.';
+        if (action === 'upload') return 'Upload fehlgeschlagen. Datei, Serververbindung und Adminrechte prüfen.';
+        if (action === 'delete') return 'Löschen fehlgeschlagen. Serververbindung und Adminrechte prüfen.';
+        if (action === 'tmdb') return 'TMDB-Referenzen konnten nicht geladen werden. Freigabe, Schlüssel und Serververbindung prüfen.';
+        if (action === 'reset') return 'Gesichtsergebnisse konnten nicht verworfen werden. Serververbindung und Adminrechte prüfen.';
+        return 'Referenzen konnten nicht geladen werden. Anmeldung, Adminrechte und Serververbindung prüfen.';
+    }
+    async function loadReferences(id, current, options = {}) {
+        if (!isId(id) || current !== generation || selected !== id) return;
+        const { quiet = false, success = '' } = options;
+        if (!quiet) report('references-result', 'Referenzen werden geladen …');
+        referencesLoading = true;
+        syncReferenceControls();
+        try {
+            const view = await read('Items/' + id + '/References');
+            if (current !== generation || selected !== id) return;
+            currentReferences = view && typeof view === 'object' ? view : {};
+            renderReferences(currentReferences);
+            if (!quiet) report('references-result', success);
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            currentReferences = null;
+            clearReferencesView();
+            report('references-result', referenceFailure(reason, 'load'), true);
+        } finally {
+            if (current === generation && selected === id) {
+                referencesLoading = false;
+                syncReferenceControls();
+            }
+        }
+    }
+    async function fileToBase64(file) {
+        let buffer;
+        if (typeof file.arrayBuffer === 'function') {
+            buffer = await file.arrayBuffer();
+        } else if (typeof FileReader === 'function') {
+            buffer = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error || new Error('Datei nicht lesbar.'));
+                reader.readAsArrayBuffer(file);
+            });
+        } else {
+            throw new Error('Datei nicht lesbar.');
+        }
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let index = 0; index < bytes.length; index += 0x8000) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(index, index + 0x8000));
+        }
+        return btoa(binary);
+    }
+    function isReferenceFile(file) {
+        if (!file || !Number.isFinite(file.size) || file.size <= 0 || file.size > MAX_REFERENCE_BYTES) return false;
+        const type = typeof file.type === 'string' ? file.type.toLowerCase() : '';
+        return !type || REFERENCE_TYPES.includes(type);
+    }
+    async function uploadReference(form, actor) {
+        if (referenceBusy || !selected) return;
+        const current = generation;
+        const id = selected;
+        const identity = typeof actor?.identity === 'string' ? actor.identity : '';
+        const name = typeof actor?.name === 'string' ? actor.name : '';
+        const rights = form.querySelector('input[name=rightsConfirmed]');
+        if (!rights || rights.checked !== true) {
+            report('references-result', 'Ohne bestätigte Rechte kein Upload. Bitte die Rechteprüfung bestätigen.', true);
+            rights?.focus?.();
+            return;
+        }
+        const fileInput = form.querySelector('input[type=file]');
+        const file = fileInput?.files?.[0];
+        if (!file) {
+            report('references-result', 'Bitte ein Referenzbild auswählen (JPEG, PNG oder WebP, max. 8 MiB).', true);
+            fileInput?.focus?.();
+            return;
+        }
+        if (!isReferenceFile(file)) {
+            report('references-result', 'Nur JPEG, PNG oder WebP bis max. 8 MiB sind zulässig.', true);
+            return;
+        }
+        if (!identity) {
+            report('references-result', 'Akteur nicht gefunden. Liste neu laden.', true);
+            return;
+        }
+        const noteInput = form.querySelector('input[name=note]');
+        const note = (noteInput?.value || '').trim();
+        referenceBusy = true;
+        syncReferenceControls();
+        report('references-result', 'Referenz wird hochgeladen …');
+        try {
+            const image = await fileToBase64(file);
+            if (current !== generation || selected !== id) return;
+            await write('References/' + encodeURIComponent(identity), {
+                name, note: note || null, image, rightsConfirmed: true
+            });
+            if (current !== generation || selected !== id) return;
+            report('references-result', 'Referenz gespeichert.');
+            if (form.isConnected) form.reset();
+            await loadReferences(id, current, { quiet: true });
+            void refresh();
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            report('references-result', referenceFailure(reason, 'upload'), true);
+        } finally {
+            if (current === generation && selected === id) {
+                referenceBusy = false;
+                syncReferenceControls();
+            }
+        }
+    }
+    async function removeReference(actor, ref) {
+        if (referenceBusy || !selected) return;
+        const current = generation;
+        const id = selected;
+        const identity = typeof actor?.identity === 'string' ? actor.identity : '';
+        const refId = ref?.id;
+        if (!identity || refId === null || refId === undefined || !/^\d+$/.test(String(refId))) return;
+        const name = typeof actor.name === 'string' && actor.name.trim() ? actor.name : 'diesen Akteur';
+        if (!window.confirm('Referenz für „' + name + '“ endgültig löschen? Die gespeicherte Datei wird vom Server entfernt.')) return;
+        referenceBusy = true;
+        syncReferenceControls();
+        report('references-result', 'Referenz wird gelöscht …');
+        try {
+            await del('References/' + encodeURIComponent(identity) + '/' + encodeURIComponent(String(refId)));
+            if (current !== generation || selected !== id) return;
+            report('references-result', 'Referenz gelöscht.');
+            await loadReferences(id, current, { quiet: true });
+            void refresh();
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            report('references-result', referenceFailure(reason, 'delete'), true);
+            if (reason?.status === 404) await loadReferences(id, current, { quiet: true });
+        } finally {
+            if (current === generation && selected === id) {
+                referenceBusy = false;
+                syncReferenceControls();
+            }
+        }
+    }
+    el('references-reload').onclick = () => {
+        if (!selected || referenceBusy || referencesLoading) return;
+        void loadReferences(selected, generation, { success: 'Referenzen neu geladen.' });
+    };
+    el('tmdb-load').onclick = async () => {
+        if (referenceBusy || !selected || !currentReferences) return;
+        const view = currentReferences;
+        if (!(view.tmdbEnabled === true && view.tmdbPermitted === true && view.tmdbConfigured === true)) return;
+        const current = generation;
+        const id = selected;
+        referenceBusy = true;
+        syncReferenceControls();
+        report('references-result', 'TMDB-Referenzen werden geladen …');
+        try {
+            const result = normalize(await post('Items/' + encodeURIComponent(id) + '/References/Tmdb'));
+            if (current !== generation || selected !== id) return;
+            const saved = Number(result?.saved);
+            const skipped = Number(result?.skipped);
+            report('references-result', 'TMDB-Referenzen geladen: ' + (Number.isFinite(saved) ? saved : 0) + ' gespeichert, ' + (Number.isFinite(skipped) ? skipped : 0) + ' übersprungen.');
+            await loadReferences(id, current, { quiet: true });
+            void refresh();
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            report('references-result', referenceFailure(reason, 'tmdb'), true);
+        } finally {
+            if (current === generation && selected === id) {
+                referenceBusy = false;
+                syncReferenceControls();
+            }
+        }
+    };
+    el('references-reset').onclick = async () => {
+        if (referenceBusy || !selected) return;
+        if (!window.confirm('Alle Gesichtsergebnisse verwerfen? Alle Gesichtsfenster – auch vorgemerkte und laufende Prüfungen – werden verworfen; erkannte Auftritte erscheinen danach nicht mehr. Referenzen und Einstellungen bleiben erhalten.')) return;
+        const current = generation;
+        const id = selected;
+        referenceBusy = true;
+        syncReferenceControls();
+        report('references-result', 'Gesichtsergebnisse werden verworfen …');
+        try {
+            await post('References/Reset');
+            if (current !== generation) return;
+            report('references-result', 'Gesichtsergebnisse verworfen. Auch vorgemerkte und laufende Prüfungen wurden verworfen; erkannte Auftritte erscheinen nicht mehr.');
+            if (selected === id) await loadReferences(id, current, { quiet: true });
+            void refresh();
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            report('references-result', referenceFailure(reason, 'reset'), true);
+        } finally {
+            if (current === generation) {
+                referenceBusy = false;
+                syncReferenceControls();
+            }
+        }
+    };
+    el('tmdb-delete').onclick = async () => {
+        if (referenceBusy || !selected) return;
+        if (!window.confirm('Alle von TMDB geladenen Referenzen endgültig löschen? Es werden nur TMDB-Referenzen entfernt; Admin-Uploads und Jellyfin-Porträts bleiben erhalten. Alle Gesichtsergebnisse – auch vorgemerkte und laufende Prüfungen – werden zurückgesetzt.')) return;
+        const current = generation;
+        const id = selected;
+        referenceBusy = true;
+        syncReferenceControls();
+        report('references-result', 'TMDB-Referenzen werden gelöscht …');
+        try {
+            const result = normalize(await post('References/Tmdb/Delete'));
+            if (current !== generation) return;
+            const count = Number(result?.deleted);
+            report('references-result', (Number.isFinite(count) ? count : 0) + ' TMDB-Referenzen gelöscht.');
+            if (selected === id) await loadReferences(id, current, { quiet: true });
+            void refresh();
+        } catch (reason) {
+            if (current !== generation || selected !== id) return;
+            report('references-result', referenceFailure(reason, 'tmdb-delete'), true);
+        } finally {
+            if (current === generation) {
+                referenceBusy = false;
+                syncReferenceControls();
+            }
+        }
+    };
 
     el('item').onchange = selectItem;
     faces.elements.seconds.oninput = () => report('face-result');

@@ -10,7 +10,7 @@ namespace SmartXRay;
 
 [ApiController, Authorize, Route("SmartXRay"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryManager library,
-    IApplicationPaths paths, Central central, FaceRecognition faces, Tmdb tmdb) : ControllerBase
+    IApplicationPaths paths, Central central, FaceRecognition faces, FaceReferences references, Tmdb tmdb) : ControllerBase
 {
     private static JsonResult Reply(object data) => new(data, Importer.Json);
 
@@ -36,6 +36,69 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
             _ => Conflict("Gesichtserkennung nicht verfügbar oder eine Zeitachse ist bereits vorhanden.")
         };
     }
+
+    [HttpGet("Items/{itemId:guid}/References"), Authorize(Policy = Policies.RequiresElevation)]
+    public async Task<IActionResult> GetReferences(Guid itemId, CancellationToken token)
+    {
+        if (catalog.ForUser(User,itemId,false) is not { } target) return NotFound();
+        var s = Plugin.Options;
+        // The reference dashboard must list TMDB-only extras too. With display enrichment
+        // enabled, refresh its cached credits first; this never fetches TMDB reference images.
+        if (s.Tmdb && target.Media.TmdbKey != null && tmdb.Configured)
+        {
+            try { await tmdb.EnsureAsync(target.Media.TmdbKey, token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        }
+        return Reply(await references.DescribeAsync(target.Media, s, token));
+    }
+
+    [HttpPost("References/{identity}"), Authorize(Policy = Policies.RequiresElevation), RequestSizeLimit(12 * 1024 * 1024)]
+    public async Task<IActionResult> UploadReference(string identity, [FromBody] FaceUpload upload, CancellationToken token)
+    {
+        if (upload == null) return BadRequest();
+        var result = await references.SaveOperatorAsync(identity, upload, token);
+        return result.Status switch
+        {
+            FaceUploadStatus.Saved => NoContent(),
+            FaceUploadStatus.RightsRequired => BadRequest("Die Rechte an der Referenz müssen ausdrücklich bestätigt werden."),
+            FaceUploadStatus.TooLarge => StatusCode(413, "Die Referenz überschreitet 8 MiB."),
+            FaceUploadStatus.TooMany => Conflict("Pro Schauspieler sind höchstens acht Referenzen zulässig."),
+            FaceUploadStatus.NotFound => NotFound(),
+            _ => BadRequest("Identität, Name, Notiz oder Bild sind ungültig.")
+        };
+    }
+
+    [HttpDelete("References/{identity}/{id:long}"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult DeleteReference(string identity, long id) =>
+        references.DeleteManaged(identity, id) ? NoContent() : NotFound();
+
+    [HttpPost("Items/{itemId:guid}/References/Tmdb"), Authorize(Policy = Policies.RequiresElevation)]
+    public async Task<IActionResult> FetchTmdbReferences(Guid itemId, CancellationToken token)
+    {
+        if (catalog.ForUser(User,itemId,false) is not { } target) return NotFound();
+        var s = Plugin.Options;
+        // No HTTP at all unless the source and the explicit environment permission are set.
+        if (!s.FaceTmdbReferences || !references.TmdbPermitted)
+            return Conflict("TMDB-Referenzen sind deaktiviert oder die schriftliche TMDB-Freigabe ist nicht bestätigt.");
+        if (s.Tmdb && target.Media.TmdbKey != null && tmdb.Configured)
+        {
+            try { await tmdb.EnsureAsync(target.Media.TmdbKey, token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        }
+        var result = await references.FetchTmdbAsync(target.Media, s, token);
+        return Reply(new { saved = result.Saved, skipped = result.Skipped });
+    }
+
+    [HttpPost("References/Reset"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult ResetReferences()
+    {
+        references.Reset();
+        return NoContent();
+    }
+
+    [HttpPost("References/Tmdb/Delete"), Authorize(Policy = Policies.RequiresElevation)]
+    public IActionResult DeleteTmdbReferences() =>
+        Reply(new { deleted = references.DeleteAllTmdbReferences() });
 
     [HttpGet("Items/{itemId:guid}/Characters/{key}/Image")]
     public async Task<IActionResult> Character(Guid itemId,string key, CancellationToken token)
@@ -103,15 +166,30 @@ public sealed class SmartXRayController(Catalog catalog, Store store, ILibraryMa
         settings = Plugin.Options,
         libraries = library.GetVirtualFolders(false).Select(f => new { id = f.ItemId, f.Name }).ToArray(),
         stats = store.Stats(catalog.Active().Length,central.Ready,faces.Ready),
-        tmdb = new { ready = tmdb.Ready, keySource = tmdb.KeySource }
+        tmdb = new { ready = tmdb.Ready, keySource = tmdb.KeySource },
+        faceReferences = new
+        {
+            tmdbPermitted = FaceReferenceSources.TmdbPermitted(),
+            tmdbConfigured = tmdb.Configured,
+            maxPerActor = FaceReferenceSources.MaxReferencesPerActor
+        }
     });
 
     [HttpPost("Admin"), Authorize(Policy = Policies.RequiresElevation)]
     public IActionResult Configure([FromBody] Settings settings)
     {
         if (!settings.Valid()) return BadRequest();
+        var old = Plugin.Options;
+        var facesChanged = old.FaceRecognition != settings.FaceRecognition ||
+            old.FaceFfmpeg != settings.FaceFfmpeg ||
+            old.FaceJellyfinReferences != settings.FaceJellyfinReferences ||
+            old.FaceTmdbReferences != settings.FaceTmdbReferences ||
+            Math.Abs(old.FaceThreshold - settings.FaceThreshold) > 1e-9;
         Plugin.Instance.UpdateConfiguration(settings);
         if (!settings.FaceRecognition) store.CancelPendingFaces();
+        // Revoking a reference source or changing the face rules must not leave old
+        // positive estimates visible. Reset discards completed face windows and views.
+        if (facesChanged) references.Reset();
         // Re-read a possibly changed TMDb key, clear an earlier 401/403 backoff and refresh
         // views so enabling/disabling the display enrichment takes effect immediately.
         tmdb.ResetAuth();

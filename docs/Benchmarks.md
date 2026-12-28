@@ -1,8 +1,8 @@
-# Messwerte für Smart X-Ray 0.3.0.0
+# Messwerte für Smart X-Ray 0.4.0.0
 
 **Bei einer vorhandenen Zeitachse bleiben FFmpeg und Gesichtserkennung aus.** Der wichtigste Leistungsgewinn ist die ausgelassene Arbeit. Die bisherigen Messungen belegen keine allgemeine Beschleunigung der Erkennung. Die Vergleichsprogramme führen unterschiedliche Arbeitsschritte aus und testen die Zuordnung mit bekannten Daten.
 
-Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung und ohne die seit 0.3.0.0 optionale TMDB-Anzeige erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung oder TMDB-Anfragen. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor.
+Die Messungen in diesem Dokument wurden ohne Modellinferenz, ohne die seit 0.2.0 optionale lokale Gesichtserkennung, ohne die seit 0.3.0.0 optionale TMDB-Anzeige und ohne die seit 0.4.0.0 optionale Referenzverwaltung erhoben. Sie beschreiben Anzeige, Speicherung und Bildanker-Aufbereitung, nicht die Gesichtserkennung, TMDB-Anfragen oder das Auflösen, Laden und Einbetten von Referenzbildern. Eine Messung von CPU-Zeit, Arbeitsspeicher, Latenz oder Genauigkeit dieser Funktionen liegt nicht vor.
 
 ## Vergleich am gleichen Datensatz
 
@@ -23,13 +23,25 @@ Der Test misst weder Netzwerklatenz noch Jellyfin-Rechteprüfung, Browserdarstel
 
 ## Lokale Gesichtserkennung
 
-Für die Gesichtserkennung gibt es in diesem Dokument keine Messwerte. Die obigen Zahlen und die Speichermessung unten enthalten weder das Starten des Python-Workers noch Gesichtserkennung, Merkmalsextraktion oder die optionale FFmpeg-Stichprobe. Sie belegen daher keine Laufzeit, CPU- oder Speicherauslastung dieser Funktion.
+Für die Gesichtserkennung gibt es in diesem Dokument keine Messwerte. Die obigen Zahlen und die Speichermessung unten enthalten weder das Starten des Python-Workers noch Gesichtserkennung, Merkmalsextraktion, das Auflösen und Einbetten von mehreren Referenzbildern pro Schauspieler oder die optionale FFmpeg-Stichprobe. Sie belegen daher keine Laufzeit, CPU- oder Speicherauslastung dieser Funktion.
 
 Die Funktion ist implementiert und wird in technischen Tests unter Windows mit synthetischen Testmedien geprüft. Diese Tests belegen die Verdrahtung, weder eine Trefferquote an realen Filmen noch einen nativen Ubuntu-Lauf oder einen Hardwarebeschleunigungslauf der FFmpeg-Stichprobe. Für eine belastbare Einordnung wären getrennte Messungen mit und ohne vorhandene Trickplay-Bilder, mit leerem und warmem Cache sowie während aktiver Wiedergabe nötig. Zu erfassen wären die tatsächlich genutzte Bildquelle, Fensterdauer, CPU-Zeit und Arbeitsspeicher des gesamten Prozessbaums, die Zahl der erkannten Auftritte und eine an annotierten Titeln gemessene Präzision und Trefferquote. Der Kosinuswert der Porträtähnlichkeit ist keine kalibrierte Trefferwahrscheinlichkeit.
 
+## Gesichtsreferenzen (0.4.0.0)
+
+Auch für die seit 0.4.0.0 erweiterte Referenzbeschaffung und den Mehrfachreferenz-Abgleich gibt es **keine Messwerte**. Die obigen Zahlen enthalten nicht:
+
+- das Auflösen der Referenzen pro Titel (Gruppieren der Besetzung nach Schauspieler, Laden der Anzeige-Credits, Zusammenführen der Quellen),
+- das erstmalige Lokalisieren von Jellyfin-Personenbildern über `ILibraryManager.ConvertImageToLocal` samt Kopie unter `<DataPath>/smart-xray/references/`,
+- das Hashen, atomare Schreiben und Prüfen von bis zu 8 MiB großen Referenzbildern, die Abfragen der Tabelle `face_references` oder die Bereinigung abgelaufener TMDB-Referenzen,
+- den ausdrücklichen TMDB-Referenzabruf (`/person/{id}/images`, bis zu 6 Bilder `h632` pro Person, bis zu 16 Kandidaten je Aufruf, 30-Sekunden-Budget) und dessen Netzwerklatenz,
+- den Worker mit bis zu 64 Referenzbildern von bis zu 64 Schauspielern, die Round-Robin-Verteilung, die Maximum-Aggregation pro Schauspieler oder die zusätzliche Einbettungszeit gegenüber einem einzelnen Porträt.
+
+Für eine spätere Messung wären Fensterdauer, CPU-Zeit und Arbeitsspeicher des gesamten Prozessbaums bei 1, 8, 32 und 64 Referenzbildern, die Zahl der verwertbaren Referenzbilder je Schauspieler, die Zahl der erkannten Auftritte sowie Präzision und Trefferquote an annotierten Titeln zu erfassen – jeweils mit und ohne TMDB-Quelle und mit kalter bzw. warmer Referenzablage. Die Tests zur Referenzverwaltung belegen technische Eigenschaften (Migration, Rechte, Grenzen, Freigabe-Gates, Invalidierung), keine Laufzeit und keine Genauigkeit. [Gesichter.md](Gesichter.md) · [TMDB.md](TMDB.md)
+
 ## TMDB-Anzeige
 
-Auch für die optionale TMDB-Anzeige gibt es in diesem Dokument keine Messwerte. Die obigen Zahlen und die Speichermessung enthalten keine TMDB-Anfragen, keine Netzwerklatenz, keine TMDB-Porträts und keinen `tmdb_cache`. Die 30 TMDB-Tests prüfen die Implementierung mit einem Fake-HTTP-Handler; ein Last- oder Latenztest gegen die echte TMDB-API ist nicht Teil der Messungen. Zu erfassen wären bei einer späteren Messung unter anderem die Zahl der externen Credits- und Bildanfragen je geöffnetem Titel, die Antwortzeiten und Fehlerraten einschließlich Backoff, die Größe von `tmdb_cache` und Porträtordner sowie die zusätzliche Zeit, um die ein normaler Worker-Job durch einen TMDB-Abruf später fertig wird. TMDB-Inhalte dürfen laut API-Bedingungen höchstens sechs Monate gespeichert werden; die harte Cache-Grenze beträgt 180 Tage. [TMDB.md](TMDB.md)
+Auch für die optionale TMDB-Anzeige und die optionale TMDB-Gesichtsreferenzquelle gibt es in diesem Dokument keine Messwerte. Die obigen Zahlen und die Speichermessung enthalten keine TMDB-Anfragen, keine Netzwerklatenz, keine TMDB-Porträts und keinen `tmdb_cache`; ebenso wenig die TMDB-Referenzbilder unter `references/` und die Zeilen der Tabelle `face_references`. Die TMDB- und Referenztests prüfen die Implementierung mit einem Fake-HTTP-Handler; ein Last- oder Latenztest gegen die echte TMDB-API ist nicht Teil der Messungen. Zu erfassen wären bei einer späteren Messung unter anderem die Zahl der externen Credits- und Bildanfragen je geöffnetem Titel, die Antwortzeiten und Fehlerraten einschließlich Backoff, die Größe von `tmdb_cache` und Porträtordner sowie die zusätzliche Zeit, um die ein normaler Worker-Job durch einen TMDB-Abruf später fertig wird. TMDB-Inhalte dürfen laut API-Bedingungen höchstens sechs Monate gespeichert werden; die harte Cache-Grenze für Anzeigedaten beträgt 180 Tage, TMDB-Gesichtsreferenzen laufen nach 150 Tagen ab. [TMDB.md](TMDB.md)
 
 ## SQLite bei großen Beständen
 
@@ -42,7 +54,7 @@ Das [Messprogramm](../benchmarks/Smart/Program.cs) legt die Einträge ausdrückl
 
 Die zweite Stufe ergänzt 8.500 Fassungen und 850 Zeitachsen. Die Importdauer umfasst Dateilesen, Prüfung, Erzeugung der Zeitansicht, Serialisierung und SQLite-Transaktion für den schon bekannten Titel. Der Cachetest mit einer Million Wiederholungen am letzten Titel lag in beiden Stufen bei etwa 0,19 µs je Aufruf im selben Prozess. Dabei wird immer derselbe Zeitpunkt im bereits geladenen Eintrag abgefragt. Für 10.000 wechselnde Positionen inklusive Zugriff auf den Speicher-Cache ergaben sich 3,608 ms pro Serie. Schwankungen der Laufzeitoptimierung erklären, warum Einzelreihen trotz zusätzlicher Arbeit kürzer ausfallen können. Diese Zahlen sind keine API-Antwortzeiten. Ein Kaltstart mit gleichzeitigen Clients oder eine Sammlung ausschließlich mit Zeitachsen wird andere Werte ergeben.
 
-Die Bestandsmessung erzeugt ausschließlich `media`- und `timelines`-Einträge; `face_windows` und `tmdb_cache` werden nicht befüllt. Der Speicherbedarf gespeicherter Gesichtsergebnisse, des TMDB-Caches und der TMDB-Porträts sowie die Kosten ihrer Abfrage sind darin nicht enthalten.
+Die Bestandsmessung erzeugt ausschließlich `media`- und `timelines`-Einträge; `face_windows`, `tmdb_cache` und `face_references` werden nicht befüllt. Der Speicherbedarf gespeicherter Gesichtsergebnisse, der Referenz-Metadaten und -Bilder, des TMDB-Caches und der TMDB-Porträts sowie die Kosten ihrer Abfrage sind darin nicht enthalten.
 
 Rohdaten für Smart X-Ray liegen in [Durchlauf 1](../benchmarks/Smart/run1.csv), [Durchlauf 2](../benchmarks/Smart/run2.csv) und [Durchlauf 3](../benchmarks/Smart/run3.csv). Die ursprünglichen Vergleichsdaten stehen in [results.csv](../benchmarks/Upstream/results.csv).
 

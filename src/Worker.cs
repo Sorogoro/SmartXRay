@@ -31,6 +31,11 @@ public sealed class Worker(Store store, Catalog catalog, Central central, ISessi
     {
         sessions.PlaybackStart += OnStart;
         sessions.PlaybackProgress += OnProgress;
+        // A revoked written-permission attestation takes effect only after a restart because
+        // it lives in the process environment. Drop old TMDB-extra estimates in that case;
+        // admin settings changes already reset faces while the process is running.
+        if (!(Plugin.Options.FaceTmdbReferences && FaceReferenceSources.TmdbPermitted() && tmdb.Configured))
+            store.DiscardTmdbExtraFaces();
         var lastWindow = new Dictionary<Guid,long>();
         try
         {

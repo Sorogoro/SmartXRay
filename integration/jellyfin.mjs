@@ -66,10 +66,10 @@ const child = spawn(server,[...(process.env.SXR_WEB_DIR?['--webdir',web]:['--now
     {windowsHide:true, cwd:home, stdio:['ignore',log,log],env:{...process.env,SMARTXRAY_URL:'',SMARTXRAY_TOKEN:'',SMARTXRAY_FACE_HOME:fixtures,
         HTTP_PROXY:'http://127.0.0.1:1',HTTPS_PROXY:'http://127.0.0.1:1',NO_PROXY:'localhost,127.0.0.1'}});
 let token;
-async function call(path, body=null, status=200, auth=token) {
+async function call(path, body=null, status=200, auth=token, method=null) {
     const headers = {'Content-Type':'application/json'};
     if(auth !== false) headers.Authorization = 'MediaBrowser Client="SmartXRay test", Device="test", DeviceId="sxr'+ (auth && auth!==token ? '2':'1') +'", Version="1"'+(auth?', Token="'+auth+'"':'');
-    const res = await fetch(base+path,{method:body===null?'GET':'POST',headers,body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+    const res = await fetch(base+path,{method:method ?? (body===null?'GET':'POST'),headers,body:body===null?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
     const text = await res.text();
     assert.equal(res.status,status,path+' '+res.status+' '+text.slice(0,200));
     return text && res.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text;
@@ -246,6 +246,41 @@ async function verifyEpisodeFace() {
         console.log('Episode face match with series cast OK, cosine',actor.confidence.toFixed(3));
     } finally { await call('/SmartXRay/Admin',before.settings,204); }
 }
+async function verifyReferenceApi(item) {
+    const admin=await call('/SmartXRay/Admin');
+    assert.equal(admin.faceReferences.maxPerActor,8,'reference status is exposed without secrets');
+    assert.equal(typeof admin.faceReferences.tmdbPermitted,'boolean');
+    assert.equal(admin.faceReferences.tmdbConfigured,false);
+    const list=await call('/SmartXRay/Items/'+item.Id+'/References');
+    assert.equal(list.itemId,item.Id.replaceAll('-',''));
+    assert.equal(list.maxReferencesPerActor,8);
+    assert.equal(JSON.stringify(list).includes('file_name'),false,'no managed file name leaves the server');
+    assert.equal(JSON.stringify(list).includes('smart-xray/references'),false,'no reference path leaves the server');
+    const actor=list.actors.find(a=>a.name==='Test Cast');
+    assert.ok(actor?.identity,'reference actor is missing');
+    assert.ok(Array.isArray(actor.references)&&Array.isArray(actor.gaps));
+    const path='/SmartXRay/References/'+encodeURIComponent(actor.identity);
+    const image=readFileSync(join(fixtures,'david1.jpg')).toString('base64');
+    // The rights confirmation is mandatory on the server, not only in the UI.
+    await call(path,{name:actor.name,note:'Integration',image,rightsConfirmed:false},400);
+    await call(path,{name:actor.name,note:'Integration',image,rightsConfirmed:true},204);
+    let current=(await call('/SmartXRay/Items/'+item.Id+'/References')).actors.find(a=>a.identity===actor.identity);
+    const uploaded=current.references.find(r=>r.source==='operator');
+    assert.ok(uploaded?.id,'operator reference missing after upload');
+    assert.equal(uploaded.rights,'operator-confirmed');
+    assert.equal(uploaded.note,'Integration');
+    assert.equal(current.gaps.length,0,'a usable operator reference closes the gap');
+    // Only managed references can be deleted; the upload is removed with its file.
+    await call(path+'/'+uploaded.id,null,204,token,'DELETE');
+    current=(await call('/SmartXRay/Items/'+item.Id+'/References')).actors.find(a=>a.identity===actor.identity);
+    assert.equal(current.references.some(r=>r.source==='operator'),false,'deleted operator reference is gone');
+    // TMDB reference download is gated off without settings, environment attestation and a key.
+    await call('/SmartXRay/Items/'+item.Id+'/References/Tmdb',{},409);
+    assert.equal(JSON.stringify(current).includes('tmdb-written-permission-attested'),false);
+    await call('/SmartXRay/References/Reset',{},204);
+    console.log('Reference admin API, rights enforcement, upload, delete, gating and reset OK');
+    return actor.identity;
+}
 try {
     const info = await wait(async()=>{try {const i=await call('/System/Info/Public');return i?.Version && i;}catch{return null;}});
     assert.equal(info.StartupWizardCompleted,false);
@@ -298,6 +333,7 @@ try {
     await wait(async()=> (await call(path+'?positionMs=11000')).entries.some(e=>e.source?.includes('Bildabgleich')));
     console.log('Background sync with actual Jellyfin FFmpeg OK');
     await call(path+'/Import',doc,204);
+    let referenceActor='';
     if (fixtures) {
         await verifyFaces(portrait);
         await verifyTrickplayFace();
@@ -307,6 +343,7 @@ try {
         const {verifyWeb}=await import('../webtests/browser.mjs');
         await verifyWeb({base,home,item,info,pw});
     }
+    if (fixtures) referenceActor=await verifyReferenceApi(item);
     await call(path+'/Voice',{key:'role',language:'de',name:'Korrektur',original:false},204);
     assert.equal((await call(path+'?positionMs=2000&language=ger')).entries[0].dubVoice,'Korrektur');
     const characters=join(home,'data','data','smart-xray','characters',item.Id.replaceAll('-',''));
@@ -321,6 +358,9 @@ try {
     await call('/SmartXRay/Admin',null,403,limited);
     await call(path+'/Import',doc,403,limited);
     await call('/SmartXRay/Items/'+(portrait ?? item).Id+'/Faces?positionMs=1000',{},403,limited);
+    await call('/SmartXRay/Items/'+item.Id+'/References',null,403,limited);
+    if (referenceActor) await call('/SmartXRay/References/'+encodeURIComponent(referenceActor),
+        {name:'Test Cast',note:'Nicht erlaubt',image:'AA==',rightsConfirmed:true},403,limited);
     await call(path,null,200,limited);
     await call('/Users/'+viewer.Id+'/Policy',{...viewer.Policy,EnableAllFolders:false,EnabledFolders:[]},204);
     await call(path,null,404,limited);

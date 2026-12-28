@@ -1,7 +1,9 @@
-# Smart X-Ray 0.3.0.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
+# Smart X-Ray 0.4.0.0 – Ein-Kommando-Installer (native Ubuntu/Debian, systemd)
 
-`deploy/install.sh` installiert Smart X-Ray auf einem **nativen** Jellyfin-Server
-(Ubuntu/Debian, systemd) und richtet die optionale lokale Gesichtserkennung ein:
+`deploy/install.sh` installiert Smart X-Ray (Zielversion 0.4.0.0) auf einem **nativen**
+Jellyfin-Server (Ubuntu/Debian, systemd) und richtet die optionale lokale
+Gesichtserkennung ein. Das Skript ist gegenüber 0.3.0.0 unverändert und arbeitet
+manifestbasiert:
 
 1. Preflight: root, Debian/Ubuntu, systemd-Unit `jellyfin.service` vorhanden und
    aktiv, benötigte Werkzeuge, Python 3.10–3.14 mit venv/ensurepip (fehlende
@@ -20,8 +22,9 @@
    nur bei Änderung. Danach ggf. ein Neustart, damit Jellyfin 12.4 die neue
    Quelle lädt; `GET /Packages`, Auswahl von **Smart X-Ray** anhand GUID
    `1ab62c65-6afb-488d-b0ba-72bba8a91f90` und kompatiblem `targetAbi`. Das
-   Manifest führt **0.3.0.0 als aktuelle** und **0.2.0.0 als ältere Version**;
-   der Installer wählt ohne `--plugin-version` die neueste kompatible.
+   Mit dem Release führt das Manifest **0.4.0.0 als aktuelle Version**;
+   **0.3.0.0 und 0.2.0.0 bleiben als ältere Versionen** erhalten. Der Installer
+   wählt ohne `--plugin-version` die neueste kompatible Version.
 4. Installation über `POST /Packages/Installed/{name}?assemblyGuid=&version=&repositoryUrl=`
    (kein ZIP-Download durch das Skript, keine MD5-Prüfung im Skript – das
    erledigt Jellyfin). Danach werden alte Plugin-Ordner derselben GUID **nach
@@ -42,25 +45,29 @@
    `<PluginConfigurationsPath>/Jellyfin.Plugin.Tmdb.xml` und gibt am Ende nur
    `TMDb-API-Schlüssel gefunden: ja|nein` aus. Der Schlüsselwert und der
    Dateiinhalt werden **niemals** ausgegeben oder protokolliert; es wird nichts
-   an der TMDb-Konfiguration geändert. Die TMDB-Anzeige ist in 0.3.0.0
-   implementiert; der Installer setzt **keinen Schlüssel**, prüft keine
-   `SMARTXRAY_TMDB_*`-Umgebungsvariablen und aktiviert die Funktion nicht.
+   an der TMDb-Konfiguration geändert. Die TMDB-Anzeige und die optionale
+   TMDB-Gesichtsreferenzquelle sind implementiert; der Installer setzt
+   **keinen Schlüssel**, prüft keine `SMARTXRAY_TMDB_*`-Umgebungsvariablen
+   (auch nicht `SMARTXRAY_TMDB_FACE_REFERENCES`) und aktiviert keine
+   Referenzquelle.
 
-**Gesichtserkennung und TMDB-Anzeige werden nicht automatisch aktiviert.** Der
-Installer ändert keine Plugin-Einstellungen, keine Bibliotheksfreigaben, keine
-Plugin-Datenbank und keinen Cache. Die Aktivierung erfolgt danach manuell im
-Dashboard (siehe „Nächste Schritte“).
+**Gesichtserkennung, Referenzquellen und TMDB-Anzeige werden nicht automatisch
+aktiviert.** Der Installer ändert keine Plugin-Einstellungen, keine
+Bibliotheksfreigaben, keine Plugin-Datenbank und keinen Cache. Die Aktivierung
+erfolgt danach manuell im Dashboard (siehe „Nächste Schritte“). Die
+Datenbankmigration auf `face_references`/`user_version=4` erledigt das Plugin
+beim Start; vor einem Upgrade sichern.
 
 ## Ein-Befehl
 
-Voraussetzung ist der veröffentlichte Release-Tag `v0.3.0.0`. Er wird mit dem
+Voraussetzung ist der veröffentlichte Release-Tag `v0.4.0.0`. Er wird mit dem
 Release erstellt; erst danach ist die folgende Tag-URL gültig. Ein Commit-Pin
 auf `main` bleibt nur ein Ausweichweg, solange kein Tag verfügbar ist.
 
 ```bash
 # Empfohlen: herunterladen, prüfen, ansehen, dann ausführen
 curl -fsSL -o /tmp/smartxray-install.sh \
-  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.3.0.0/deploy/install.sh
+  https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh
 # optional: SHA-256 gegen eine separat vertrauenswürdig bekannte Prüfsumme vergleichen
 less /tmp/smartxray-install.sh
 sudo bash /tmp/smartxray-install.sh --dry-run   # Trockenlauf (nur lesend)
@@ -71,7 +78,7 @@ Pipe-Variante (das Skript liest den Benutzernamen sichtbar und das Passwort
 verdeckt von `/dev/tty`, nicht aus der Pipe):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.3.0.0/deploy/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Sorogoro/SmartXRay/v0.4.0.0/deploy/install.sh | sudo bash
 ```
 
 Ohne Root scheitert der Lauf mit Exit-Code 3. Der Installer ist als
@@ -79,7 +86,7 @@ Ohne Root scheitert der Lauf mit Exit-Code 3. Der Installer ist als
 als Python-Heredoc eingebettet); es müssen keine weiteren Dateien geladen
 werden. `--help` zeigt alle Optionen.
 
-> Der Tag `v0.3.0.0` ist der vorgesehene unveränderliche Anker für
+> Der Tag `v0.4.0.0` ist der vorgesehene unveränderliche Anker für
 > reproduzierbare Läufe und Prüfsummen. Ein Commit-Pin auf `main` ist nur ein
 > Ausweichweg, solange der Tag nicht veröffentlicht ist.
 
@@ -98,7 +105,7 @@ werden. `--help` zeigt alle Optionen.
   Dienstumgebung setzen). Der Installer selbst spricht nur mit dem lokalen
   Jellyfin. Für die optionale TMDB-Anzeige muss der Jellyfin-Prozess zusätzlich
   `api.themoviedb.org` und `image.tmdb.org` erreichen; der Installer prüft das
-  nicht und setzt keinen TMDB-Schlüssel.
+  nicht und setzt weder TMDB-Schlüssel noch `SMARTXRAY_TMDB_FACE_REFERENCES`.
 - Freier Platz für venv/Wheels/Modelle (Richtwert mindestens ~1 GiB), ca.
   512 MiB Worker-Budget im Betrieb (siehe `docs/Gesichter.md`).
 - Ausreichende Rechte: root; der Jellyfin-Dienstbenutzer (Standard `jellyfin`)
@@ -120,7 +127,7 @@ werden. `--help` zeigt alle Optionen.
 | `--config-dir DIR` | Jellyfin-Konfigordner; Standard `JELLYFIN_CONFIG_DIR` bzw. `/etc/jellyfin`. |
 | `--face-home DIR` | Ziel für venv/Modelle (Standard `/opt/smart-xray/face`; absolut, keine Leer-/Sonderzeichen, kein Symlink). |
 | `--python PATH` | Python 3.10–3.14 (Standard `python3`). |
-| `--plugin-version VERSION` | Version fest vorgeben; Standard: neueste kompatible aus dem Repository (aktuell 0.3.0.0; 0.2.0.0 bleibt als Historie im Manifest). |
+| `--plugin-version VERSION` | Version fest vorgeben; Standard: neueste kompatible aus dem Repository (mit dem Release 0.4.0.0; 0.3.0.0 und 0.2.0.0 bleiben als Historie im Manifest). |
 | `--apt ask\|yes\|no` | Fehlende Pakete installieren: fragen (Standard), ja, nein. |
 | `--yes` | Keine Rückfragen (apt bei Bedarf); das Admin-Passwort wird weiterhin über `/dev/tty` abgefragt. |
 | `--skip-face` | Nur Plugin installieren; kein setup.sh, kein Drop-in, keine faceReady-/Smoke-Prüfung. |
@@ -156,17 +163,18 @@ Exit-Codes: `0` ok · `2` Verwendung · `3` Vorprüfung/nicht unterstützt ·
   Es wird **kein** `chown -R` auf venv/Modelle oder Systempfade ausgeführt; nur
   bei Bedarf `chmod a+rx` auf das Face-Ziel und seinen direkten Elternordner.
 - **TMDb:** Nur lesender Check auf ein nichtleeres `<TmdbApiKey>`-Element im
-  Jellyfin-TMDb-Plugin-XML; `SMARTXRAY_TMDB_TOKEN`/`SMARTXRAY_TMDB_KEY` werden
-  nicht geprüft. Keine Wertausgabe, kein Loggen der Datei, keine Änderung.
-  Ausgabe ausschließlich `TMDb-API-Schlüssel gefunden: ja|nein`.
+  Jellyfin-TMDb-Plugin-XML; `SMARTXRAY_TMDB_TOKEN`/`SMARTXRAY_TMDB_KEY` und
+  `SMARTXRAY_TMDB_FACE_REFERENCES` werden nicht geprüft und nicht gesetzt.
+  Keine Wertausgabe, kein Loggen der Datei, keine Änderung. Ausgabe
+  ausschließlich `TMDb-API-Schlüssel gefunden: ja|nein`.
 - **Daten:** Plugin-Datenbank/Cache (`<DataPath>/smart-xray`, einschließlich
-  `tmdb_cache` und TMDB-Porträts), Porträt-Cache und Plugin-XML werden weder
-  verändert noch gelöscht. Alte Plugin-Ordner werden nur verschoben (Backup),
-  nie gelöscht. Es gibt in v1 kein automatisches Uninstall; Rückbau ist unten
-  beschrieben.
-- **Gesichtserkennung und TMDB-Anzeige werden nicht aktiviert**, keine
-  Bibliotheksfreigabe gesetzt, keine Einstellungen der Plugin-Administration
-  verändert (auch nicht per API).
+  `tmdb_cache`, TMDB-Porträts, `references/` und `face_references`),
+  Porträt-Cache und Plugin-XML werden weder verändert noch gelöscht. Alte
+  Plugin-Ordner werden nur verschoben (Backup), nie gelöscht. Es gibt in v1
+  kein automatisches Uninstall; Rückbau ist unten beschrieben.
+- **Gesichtserkennung, Referenzquellen und TMDB-Anzeige werden nicht aktiviert**,
+  keine Bibliotheksfreigabe gesetzt, keine Einstellungen der
+  Plugin-Administration verändert (auch nicht per API).
 - **Konfliktbehandlung:** Ein anderes Drop-in, das `SMARTXRAY_FACE_HOME` setzt
   und lexikografisch nach `smart-xray.conf` geladen wird, führt zum Abbruch
   (Exit 8), damit der Wert nicht unbemerkt überschrieben wird. Früher geladene
@@ -216,19 +224,42 @@ Exit-Codes: `0` ok · `2` Verwendung · `3` Vorprüfung/nicht unterstützt ·
 1. Jellyfin-Dashboard → **Plugins → Smart X-Ray**: Bibliothek freigeben,
    **Lokale Gesichtserkennung aktivieren**, speichern, **Statistik aktualisieren**
    (bei Gesichtserkennung muss **Eingerichtet** erscheinen).
-2. Zuerst **Bei fehlenden Trickplay-Bildern FFmpeg verwenden** ausgeschaltet
-   lassen; für einen Test **Minute prüfen** oder Wiedergabe nutzen.
-3. Optional X-Ray-Schaltfläche im Webplayer einbinden – separater Schritt,
+2. **Referenzquellen prüfen.** Im Bereich **Lokale Gesichtserkennung** ist
+   **Jellyfin-Porträts und Altbestand als Referenzen verwenden** standardmäßig
+   an. Die Herkunft ist nicht verifiziert; wer die Rechte nicht klären kann,
+   wählt die Quelle ab und nutzt nur eigene Uploads. Im Werkzeugbereich zeigt
+   **Gesichtsreferenzen** je Schauspieler Quellen, Rechte, Ablauf und fehlende
+   Gründe. Eigene Bilder lassen sich dort nur mit Rechtebestätigung hochladen
+   (JPEG/PNG/WebP, max. 8 MiB, höchstens 8 Referenzen pro Identität inklusive
+   Jellyfin-/Altbestandskopien). Löschen ist für Operator- und TMDB-Referenzen
+   möglich; Jellyfin-/Altbestandskopien sind schreibgeschützt und werden nur
+   einmalig übernommen.
+3. Zuerst **Bei fehlenden Trickplay-Bildern FFmpeg verwenden** ausgeschaltet
+   lassen; für einen Test **Minute prüfen** oder Wiedergabe nutzen. Nach
+   Referenzänderungen werden alle Gesichtsfenster verworfen; **Gesichtsergebnisse
+   verwerfen** leert die Fenster, nicht die Referenzen.
+4. Optional X-Ray-Schaltfläche im Webplayer einbinden – separater Schritt,
    siehe `docs/Web.md`; der Installer ändert Jellyfin Web nicht.
-4. TMDB-Anzeige: Sie ist in 0.3.0.0 implementiert, standardmäßig aber aus. Der
-   Installer setzt weder `SMARTXRAY_TMDB_TOKEN`/`SMARTXRAY_TMDB_KEY` noch einen
-   Schlüssel im Jellyfin-TMDb-Plugin-XML und aktiviert die Funktion nicht; seine
-   read-only Prüfung meldet nur, ob das XML bereits einen nichtleeren
-   `TmdbApiKey` enthält. Schlüsselquelle nach [docs/TMDB.md](../docs/TMDB.md)
-   setzen, Jellyfin bei Umgebungsvariablen neu starten, dann im Dashboard
+5. TMDB-Anzeige: standardmäßig aus. Der Installer setzt weder
+   `SMARTXRAY_TMDB_TOKEN`/`SMARTXRAY_TMDB_KEY` noch einen Schlüssel im
+   Jellyfin-TMDb-Plugin-XML und aktiviert die Funktion nicht; seine read-only
+   Prüfung meldet nur, ob das XML bereits einen nichtleeren `TmdbApiKey`
+   enthält. Schlüsselquelle nach [docs/TMDB.md](../docs/TMDB.md) setzen,
+   Jellyfin bei Umgebungsvariablen neu starten, dann im Dashboard
    **TMDB-Besetzung und -Porträts ergänzen (nur Anzeige)** aktivieren und
    speichern. Die TMDB-API-Bedingungen (u. a. keine ML-/KI-Nutzung, Attribution,
-   Cache-Grenze, kommerzielle Nutzung) trägt der Betreiber.
+   Cache-Grenze, kommerzielle Nutzung) trägt der Betreiber. Dashboard und Player
+   zeigen die TMDB-Attribution.
+6. **TMDB-Gesichtsreferenzen nur nach schriftlicher Freigabe.** Zusätzlich zur
+   Anzeige kann TMDB als Referenzquelle genutzt werden, wenn eine ausdrückliche
+   schriftliche TMDB-Freigabe für den biometrischen Abgleich vorliegt. Dann
+   `SMARTXRAY_TMDB_FACE_REFERENCES=1` in der Dienstumgebung setzen, Jellyfin neu
+   starten, im Dashboard **TMDB-Porträts zusätzlich als Referenzen verwenden
+   (Standard: aus)** aktivieren und im Bereich **Gesichtsreferenzen**
+   **TMDB-Referenzen laden** wählen (max. 16 Kandidaten je Aufruf, max. 6 Bilder
+   je Person, 150 Tage). Ohne vollständige Freigabe bleibt die Quelle
+   wirkungslos (409, kein HTTP); der Installer setzt die Variable nicht. Siehe
+   [docs/Gesichter.md](../docs/Gesichter.md) und [docs/TMDB.md](../docs/TMDB.md).
 
 ## Fehlerbehebung
 
@@ -253,15 +284,17 @@ node tests/installer/run-all.mjs            # Syntax, Helper-Mock, E2E-Sandbox, 
 node tests/installer/run-all.mjs --no-real  # ohne lokale Jellyfin-12.4-Instanz
 ```
 
-Getestet wurde in dieser Umgebung: Bash-Syntax (`bash -n`), der eingebettete
-API-Helfer gegen einen Mock (160 Prüfungen), die komplette Bash-Orchestrierung
-in einer Git-Bash-Sandbox mit gestubbten Systembefehlen (473 Prüfungen; inkl.
-Idempotenz, Dry-Run, falsches Passwort, Docker-Abbruch, `--skip-face`,
-Drop-in-Konflikt, `--no-restart`-Abbruch vor Repository-Änderung, ungültiges
-`--python`, TMDb-Nein/Ja ohne Wertausgabe) und der API-Helfer gegen eine echte
-lokale **Jellyfin-12.4.0**-Instanz (75 Prüfungen: Login, Repository-Ergänzung,
-Neustart, Katalog, Installation, Neustart, `/Plugins` Active,
-`/SmartXRay/Admin` faceReady=false, Logout).
+Das Installer-Skript ist für 0.4.0.0 unverändert. Stand des abschließenden
+Laufs **ohne echten Jellyfin**: **8/8 Checks**, API-Helfer-Mock mit **160**
+Prüfungen, Bash-Sandbox mit **473** Prüfungen und **5× `bash -n`**. Die Tests
+umfassen Bash-Syntax, den eingebetteten API-Helfer gegen einen Mock, die
+komplette Bash-Orchestrierung in einer Git-Bash-Sandbox mit gestubbten
+Systembefehlen (u. a. Idempotenz, Dry-Run, falsches Passwort, Docker-Abbruch,
+`--skip-face`, Drop-in-Konflikt, `--no-restart`-Abbruch vor
+Repository-Änderung, ungültiges `--python`, TMDb-Nein/Ja ohne Wertausgabe).
+**Der reale Installer-Test gegen das Repository folgt nach der
+Veröffentlichung**; die Testbeschreibung und der letzte Lauf stehen in
+[`tests/installer/README.md`](../tests/installer/README.md).
 
 **Nicht getestet:** ein echter Ubuntu-/systemd-Lauf als root mit echtem
 Jellyfin-Paket, echtem `setup.sh` (Wheel-/Modelldownload, venv unter Linux),

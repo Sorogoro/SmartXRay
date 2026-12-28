@@ -36,7 +36,11 @@ export async function verifyWeb({base,home,item,info,pw}) {
         await page.goto(base+'/web/index.html#/details?id='+item.Id+'&serverId='+info.Id);
         await page.click('.btnPlay:visible');
         await page.waitForSelector('.videoPlayerContainer video');
-        await page.mouse.move(350,550);
+        await page.waitForSelector('.sxr-toggle',{state:'attached'});
+        await delay(600);
+        await page.screenshot({path:join(home,'video-before-hover.png')});
+        await page.mouse.move(10,10);
+        await page.mouse.move(350,550,{steps:4});
         // Moving over the player must open the panel without a click and without moving focus into it.
         await page.waitForSelector('#sxr-panel:not([hidden])');
         assert.equal(await page.getAttribute('.sxr-toggle','aria-expanded'),'true');

@@ -14,7 +14,8 @@ public sealed class SceneView
     public bool Contains(string key) => _credits.ContainsKey(key);
     public TmdbCredit? TmdbExtra(string key) => _tmdb.GetValueOrDefault(key);
 
-    public SceneView(Credit[] fallback, Timeline? timeline, IEnumerable<ChangeVoice> changes, bool estimates = false, TmdbCredit[]? tmdb = null)
+    public SceneView(Credit[] fallback, Timeline? timeline, IEnumerable<ChangeVoice> changes, bool estimates = false,
+        TmdbCredit[]? tmdb = null, string[]? tmdbEstimateExtras = null)
     {
         _estimates = estimates;
         _edition = timeline?.Edition ?? "";
@@ -24,6 +25,16 @@ public sealed class SceneView
         foreach (var c in timeline?.People ?? []) _credits[c.Key] = c;
         if (tmdb is { Length: > 0 })
         {
+            // Face estimates may use a TMDB-only extra key. Only keys explicitly marked by
+            // FaceEstimates are eligible here; imported timeline keys can never be re-labelled.
+            var estimateExtras = (tmdbEstimateExtras ?? []).ToHashSet(StringComparer.Ordinal);
+            foreach (var person in tmdb)
+            {
+                var role = string.IsNullOrWhiteSpace(person.Role) ? null : person.Role.Trim();
+                var key = TmdbJson.ExtraKey(person.PersonId, role);
+                if (!estimateExtras.Contains(key)) continue;
+                if (_credits.ContainsKey(key)) _tmdb[key] = person;
+            }
             // Display-only fallback: local Jellyfin cast and already-present timeline people win.
             var present = fallback.Concat(timeline?.People ?? [])
                 .Select(c => TmdbJson.NormalizeName(c.Name)).Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
@@ -40,6 +51,7 @@ public sealed class SceneView
                 var normalized = TmdbJson.NormalizeName(name);
                 if (normalized.Length == 0 || present.Contains(normalized) || !people.Add(person.PersonId)) continue;
                 var key = TmdbJson.ExtraKey(person.PersonId, role);
+                if (estimateExtras.Contains(key)) continue;
                 if (!Importer.KeyPattern().IsMatch(key) || _credits.ContainsKey(key) || !pairs.Add((normalized, role))) continue;
                 _credits[key] = new Credit(key, name, role, ImageId: null);
                 _tmdb[key] = person;

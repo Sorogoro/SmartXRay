@@ -14,6 +14,8 @@ var package = new Dictionary<string,string> {
     [dest+plugin]=binary,[dest+"LICENSE"]="LICENSE",[dest+"INSTALL.md"]="INSTALL.md",
     [dest+"src/Web/player.js"]="src/Web/player.js",[dest+"docs/Web.md"]="docs/Web.md",
     [dest+"docs/TMDB.md"]="docs/TMDB.md",
+    [dest+"docs/API.md"]="docs/API.md",[dest+"docs/Architektur.md"]="docs/Architektur.md",
+    [dest+"docs/Änderungsbericht-0.4.0.0.md"]="docs/Änderungsbericht-0.4.0.0.md",
     [dest+"face-worker/worker.py"]="face-worker/worker.py",
     [dest+"face-worker/requirements.txt"]="face-worker/requirements.txt",
     [dest+"face-worker/setup.sh"]="face-worker/setup.sh",

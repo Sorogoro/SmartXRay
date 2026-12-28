@@ -47,23 +47,124 @@ Bei aktivierter lokaler Gesichtserkennung können für Fassungen ohne Zeitachse 
 | 401 | Nicht angemeldet. |
 | 403 | Keine Administratorrechte. |
 | 404 | Fassung unbekannt, für den Benutzer oder die freigegebene Bibliothek nicht verfügbar, Plugin deaktiviert oder Einstellungen ungültig. |
-| 409 | Erst nach erfolgreicher Katalogauflösung: Gesichtserkennung nicht aktiviert oder Einrichtung fehlt, keine Besetzung, kein auffindbares lokales Porträt, ein Shortcut bzw. keine lokale Datei, oder zur Fassung ist bereits eine Zeitachse mit Auftritten vorhanden. |
+| 409 | Erst nach erfolgreicher Katalogauflösung: Gesichtserkennung nicht aktiviert oder Einrichtung fehlt, weder lokale Besetzung noch – bei vollständiger TMDB-Referenzfreigabe und vorhandenen Anzeige-Credits – TMDB-Zusatzpersonen als Kandidaten vorhanden, ein Shortcut bzw. keine lokale Datei, oder zur Fassung ist bereits eine Zeitachse mit Auftritten vorhanden. |
 
 Das Fenster beginnt bei `floor(positionMs / 60000) * 60000` und endet bei `min(start + 60000, Laufzeit)`. Es wird ausschließlich Hintergrundarbeit vorgemerkt; die HTTP-Antwort wartet weder auf Bilddekodierung noch auf Modellinferenz. Pro Datei hält die Warteschlange höchstens ein automatisch vorgemerktes Fenster. Ein Positionssprung merkt keine dazwischenliegenden Minuten vor. Eine manuelle Anforderung übernimmt ein bereits vorgemerktes automatisches Fenster derselben Minute; umgekehrt bleibt ein manuelles Fenster bestehen. Beim Vormerken wird zuerst die normale Quellenprüfung angestoßen. Eine Zeitachse mit Auftritten verhindert die Prüfung und hat Vorrang.
 
+Seit 0.4.0.0 wird ein manueller Auftrag nicht mehr allein deshalb abgelehnt, weil kein lokales Porträt auffindbar ist. Der Dienst löst die Referenzen erst bei der Ausführung des Fensters auf (siehe [Gesichtsreferenzen](#gesichtsreferenzen-ab-0400)). Fehlen nutzbare Referenzen oder sind alle Referenzbilder für den Worker ungeeignet, läuft das Fenster ohne Treffer durch und zählt als geprüft; die Anzeige bleibt bei der allgemeinen Besetzung. Für den Abgleich werden bis zu **64 Referenzbilder** von bis zu **64 Schauspielern** verwendet (bis zu 8 gespeicherte Referenzen pro Identität insgesamt, Jellyfin-/Altbestandskopien zählen mit; fair per Round-Robin verteilt). Die Marge von 0,10 gilt zwischen Schauspielern, nicht zwischen Bildern desselben Schauspielers. Schwelle und Evidenzregeln bleiben unverändert.
+
 Zusätzlich kann die tatsächliche Wiedergabe bei aktivierter Funktion ein Fenster vormerken: beim Wiedergabestart und bei Fortschrittsmeldungen einer nicht pausierten, nicht automatisierten Sitzung. Dafür muss die Anzeige nicht geöffnet sein. Weitere aktive Streams, eine laufende Drosselung oder ein bereits arbeitender Worker können die Ausführung verzögern. Ein Abruf der Anzeige-Route gehört nicht zu den Auslösern.
 
-Ein abgeschlossenes Fenster mit mindestens einem Treffer wird für 30 Tage, eines ohne Treffer für 24 Stunden nicht automatisch erneut vorgemerkt. Eine erneute manuelle Anforderung kann ein Fenster ohne Treffer unabhängig von dieser Frist wieder vormerken. Bei unveränderten Einstellungen und einem noch gültigen Ergebnis ohne ausstehende Prüfung antwortet die Route mit 204. Änderungen an `faceThreshold` oder `faceFfmpeg` können eine erneute Prüfung auslösen. Die tatsächliche Ausführung ist in [Architektur](Architektur.md#lokale-gesichtserkennung) beschrieben; Einrichtung und Betrieb in [Gesichter](Gesichter.md).
+Ein abgeschlossenes Fenster mit mindestens einem Treffer wird für 30 Tage, eines ohne Treffer für 24 Stunden nicht automatisch erneut vorgemerkt. Eine erneute manuelle Anforderung kann ein Fenster ohne Treffer unabhängig von dieser Frist wieder vormerken. Bei unveränderten Einstellungen und einem noch gültigen Ergebnis ohne ausstehende Prüfung antwortet die Route mit 204. Änderungen an `faceThreshold`, `faceFfmpeg`, `faceRecognition` oder den Referenzquellen verwerfen alle Gesichtsfenster; ein erneutes Anfordern merkt sie neu vor. Die tatsächliche Ausführung ist in [Architektur](Architektur.md#lokale-gesichtserkennung) beschrieben; Einrichtung und Betrieb in [Gesichter](Gesichter.md).
+
+## Gesichtsreferenzen (ab 0.4.0.0)
+
+Referenzbilder sind die Vorlagen für den lokalen Gesichtsabgleich. Die folgenden Routen verwalten sie, verlangen Administratorrechte (`RequiresElevation`) und liefern ausschließlich Metadaten – keine Serverpfade, keine Bildbytes und keine Schlüssel. Einrichtung, Rechte, Grenzen und die Bedienung im Dashboard stehen in [Gesichter.md](Gesichter.md); die rechtliche Einordnung in [TMDB.md](TMDB.md).
+
+**Identitäten.** `tmdb:<personId>` (bevorzugt, wenn die Jellyfin-Person eine gültige TMDB-ID hat; TMDB-Zusatzpersonen haben ebenfalls diese Form), sonst `jf:<32hex>` (Jellyfin-Personen-ID ohne Bindestriche) oder `name:<32hex>` (stabiler Hash des normalisierten Namens). Hexzeichen werden in Kleinbuchstaben normalisiert; `tmdb:` akzeptiert nur eine positive Ganzzahl mit höchstens zehn Ziffern. Ungültige Identitäten ergeben 400.
+
+### GET /SmartXRay/Items/{itemId}/References
+
+Liefert `FaceReferenceView` für die aufgelöste Fassung. 404, wenn der Titel für den Benutzer nicht auflösbar ist.
+
+```json
+{
+  "itemId": "0123456789abcdef0123456789abcdef",
+  "jellyfinEnabled": true,
+  "tmdbEnabled": false,
+  "tmdbPermitted": false,
+  "tmdbConfigured": false,
+  "maxReferencesPerActor": 8,
+  "actors": [{
+    "identity": "tmdb:12345",
+    "name": "Beispiel Person",
+    "role": "Beispielrolle",
+    "key": "jf-…",
+    "jellyfinId": "0123456789abcdef0123456789abcdef",
+    "tmdbId": 12345,
+    "inJellyfin": true,
+    "inTmdb": true,
+    "sources": ["jellyfin"],
+    "references": [{
+      "id": null,
+      "source": "jellyfin",
+      "rights": "library-origin-unverified",
+      "bytes": 123456,
+      "expires": null,
+      "note": null
+    }],
+    "gaps": []
+  }]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `jellyfinEnabled` / `tmdbEnabled` | Gespeicherte Einstellungen `faceJellyfinReferences` bzw. `faceTmdbReferences`. |
+| `tmdbPermitted` | Nur die Umgebungs-Selbstauskunft: `SMARTXRAY_TMDB_FACE_REFERENCES=1` ist gesetzt. Das ist **kein** Nachweis der schriftlichen Freigabe. |
+| `tmdbConfigured` | Ein formal gültiger TMDB-Schlüssel ist vorhanden (kein Live-Test). Die vollständige TMDB-Referenzfreigabe liegt nur vor, wenn `tmdbEnabled`, `tmdbPermitted` und `tmdbConfigured` gemeinsam wahr sind. |
+| `maxReferencesPerActor` | Feste Obergrenze von 8 gespeicherten Referenzen pro Identität. |
+| `actors[]` | Kandidaten der Fassung: lokale Jellyfin-Besetzung nach Schauspieler gruppiert; TMDB-Zusatzpersonen aus dem Anzeige-Cache nur bei vollständiger TMDB-Referenzfreigabe. `key` ist der kanonische Schlüssel des ersten Credits, `jellyfinId` die Personen-ID als 32 Hexzeichen (oder `null`), `tmdbId` die TMDB-Personen-ID (oder `null`). `inJellyfin`/`inTmdb` zeigen die Herkunft. |
+| `sources[]` | Nutzbare Quellen des Schauspielers, sortiert nach `operator`, `tmdb`, `jellyfin`, `jellyfin-cache`. |
+| `references[]` | Nur aktuell nutzbare Referenzen (nicht abgelaufen, Quelle aktiv). `id` ist die löschbare Referenz-ID für `operator` und `tmdb`; für `jellyfin` und `jellyfin-cache` ist `id` `null`. `rights` ist `operator-confirmed`, `tmdb-written-permission-attested` oder `library-origin-unverified`; `expires` ist ein Unix-Zeitpunkt in Sekunden oder `null` (kein Ablauf). Es werden weder Dateinamen noch Pfade oder Bytes ausgegeben. |
+| `gaps[]` | Nur wenn **keine** nutzbare Referenz vorhanden ist. `no_references` ist immer enthalten. Dazu kommen nur die Quellen, die den Schauspieler tatsächlich versorgen könnten: für lokale Jellyfin-Akteure ein Jellyfin-Grund (`jellyfin_disabled`, `jellyfin_image_missing`), für Akteure mit TMDB-ID ein TMDB-Grund (`tmdb_disabled`, `tmdb_permission`, `tmdb_key_missing`, `tmdb_image_missing`). Eine reine TMDB-Zusatzperson meldet nie einen Jellyfin-Grund; ein lokaler Akteur ohne TMDB-ID meldet keinen TMDB-Grund. |
+
+Die Route ist nicht nebenwirkungsfrei: Bei eingeschalteter Quelle `faceJellyfinReferences` werden fehlende Jellyfin-/Altbestandsbilder bei Bedarf lokalisiert und als verwaltete Referenzen abgelegt (siehe unten). Werden dabei neue Referenzen übernommen, eine abgelaufene oder eine beschädigte Referenz entfernt, werden abgeschlossene Gesichtsfenster verworfen (vorgemerkte und laufende bleiben). Ist zusätzlich die TMDB-**Anzeige** aktiv und ein Schlüssel vorhanden, aktualisiert die Route zuerst den Anzeige-Cache der Credits für den Titel (`Tmdb.EnsureAsync`); dabei kann ein Anzeige-Abruf an `api.themoviedb.org` erfolgen. TMDB-**Referenzbilder** werden von dieser Route nie geladen.
+
+### POST /SmartXRay/References/{identity}
+
+Lädt eine Betreiber-Referenz hoch. Der Request-Body ist `FaceUpload` (JSON, Request-Limit 12 MiB, damit Base64 und Rahmen passen):
+
+```json
+{"name": "Beispiel Person", "note": "eigenes Porträt, Rechte geprüft", "image": "<Base64>", "rightsConfirmed": true}
+```
+
+- `rightsConfirmed` muss `true` sein; ohne Bestätigung wird nichts gespeichert.
+- `name` ist ein Pflichttext, `note` optional (höchstens 300 Zeichen). `image` ist Base64 eines JPEG, PNG oder WebP bis **8 MiB**; das Format wird am Dateiinhalt erkannt.
+- Pro Identität werden höchstens **8** gültige Referenzen gespeichert. Eine bereits gespeicherte Referenz zählt mit; abgelaufene Referenzen werden vorher bereinigt. Gleicher Bildinhalt derselben Quelle wird nicht doppelt abgelegt; die Route antwortet dann 204 mit dem vorhandenen Eintrag.
+- Die Datei wird atomar unter `<DataPath>/smart-xray/references/` mit Zufallsnamen abgelegt. Nach dem Speichern eines neuen Bildes werden **alle** Gesichtsfenster – auch vorgemerkte und laufende – verworfen und Ansichten invalidiert, damit ein laufendes Fenster nicht mit gerade widerrufenen Referenzen fertig wird. Bei einem Duplikat ohne neue Zeile geschieht das nicht.
+
+| Status | Ergebnis |
+|---|---|
+| 204 | Gespeichert (oder identischer Inhalt derselben Quelle bereits vorhanden). |
+| 400 | Identität, Name, Notiz oder Bild ungültig oder `rightsConfirmed` fehlt. |
+| 401 / 403 | Nicht angemeldet bzw. keine Administratorrechte. |
+| 404 | `jf:`-Identität verweist auf keine vorhandene Jellyfin-Person. |
+| 409 | Grenze von 8 Referenzen erreicht. |
+| 413 | Bild größer als 8 MiB. |
+
+### DELETE /SmartXRay/References/{identity}/{id}
+
+Löscht eine gespeicherte Referenz der Quellen `operator` oder `tmdb` samt verwalteter Datei und antwortet mit 204. Danach werden **alle** Gesichtsfenster – auch vorgemerkte und laufende – verworfen und Ansichten invalidiert. `jellyfin`- und `jellyfin-cache`-Referenzen sind schreibgeschützt; für sie und für unbekannte IDs antwortet die Route mit 404. Referenzen anderer Identitäten sind nicht erreichbar. Im Dashboard ist **Löschen** nur für Referenzen sichtbar, die als nutzbar gelistet sind; nach einem Entzug der TMDB-Freigabe verschwinden gespeicherte TMDB-Referenzen aus `references[]` und der Knopf **Alle TMDB-Referenzen löschen** bzw. die Batch-Route unten übernimmt die Bereinigung.
+
+### POST /SmartXRay/Items/{itemId}/References/Tmdb
+
+Lädt fehlende TMDB-Referenzbilder für Kandidaten der Fassung. Die Route ist nur wirksam, wenn `faceTmdbReferences` aktiviert ist, `SMARTXRAY_TMDB_FACE_REFERENCES=1` gesetzt ist und ein formal gültiger TMDB-Schlüssel vorhanden ist. Fehlt eine Voraussetzung, antwortet sie mit **409** und sendet **kein HTTP** an TMDB. 404 bei nicht auflösbarer Fassung.
+
+- Ist die TMDB-**Anzeige** zusätzlich aktiv und konfiguriert, wird vorher der Anzeige-Cache der Credits aktualisiert, damit TMDB-Zusatzpersonen als Kandidaten bekannt sind. Das ist ein Anzeige-Abruf, kein Referenzbild-Abruf.
+- Je Aufruf werden höchstens **16** Kandidaten mit TMDB-ID bearbeitet, die noch keine gültige TMDB-Referenz und weniger als 8 Referenzen haben. Zuerst kommen Kandidaten ohne nutzbare Referenz; danach gilt lokale Besetzung vor TMDB-Zusatzpersonen, jeweils in Kandidatenreihenfolge. Weitere Aufrufe bearbeiten die übrigen Kandidaten.
+- Je Person werden die Profilpfade über `GET https://api.themoviedb.org/3/person/{personId}/images` gelesen und bis zu **6** Bilder von `https://image.tmdb.org/t/p/h632/…` geladen. Gesamtbudget 30 Sekunden, je Bild 10 Sekunden; die Listing-Antwort ist auf 256 KiB begrenzt, jedes Bild auf 8 MiB. Nur gültige JPEG/PNG/WebP werden gespeichert; Profilpfade werden auf das feste Muster und den festen Host begrenzt.
+- Die gespeicherten Referenzen haben die Quelle `tmdb`, die Rechte `tmdb-written-permission-attested` und laufen **150 Tage** nach dem Speichern ab. Sie werden im selben Referenzspeicher wie Operator-Uploads, aber getrennt vom TMDB-Anzeige-Cache geführt; Anzeige-Porträts werden nie als Referenz gelesen und TMDB-Referenzen nie als Anzeige-Porträt verwendet.
+- Antwort 200: `{"saved": 3, "skipped": 12}`. `saved` zählt neu gespeicherte Referenzbilder. `skipped` zählt die **förderfähigen** Kandidaten (mit TMDB-ID, ohne gültige TMDB-Referenz, mit freiem Platz unter 8), für die dieser Aufruf kein neues Bild gespeichert hat – etwa über der 16er-Grenze, ohne verfügbares Bild oder wegen eines Speicherfehlers. Kandidaten ohne TMDB-ID oder mit bereits vollständiger TMDB-Referenz sind nicht Teil der Zählung.
+- 401/403 von TMDB sperren die Schlüsselquelle 24 Stunden; diese Sperre teilen sich Anzeige und Referenzabruf. Andere Fehler werden abgefangen, nur die Fehlerart wird protokolliert (keine URL, kein Schlüssel, kein Pfad). Wurde mindestens ein Bild gespeichert, werden **alle** Gesichtsfenster – auch vorgemerkte und laufende – verworfen und Ansichten invalidiert.
+
+### POST /SmartXRay/References/Reset
+
+Verwirft **alle** Gesichtsfenster – auch vorgemerkte und laufende – (204). Referenzen und Einstellungen bleiben erhalten. Die Ansichten werden invalidiert. Ein laufendes Fenster kann sein Ergebnis nicht mehr abschließen. Entspricht dem Dashboard-Knopf **Gesichtsergebnisse verwerfen**.
+
+### POST /SmartXRay/References/Tmdb/Delete
+
+Löscht **alle** gespeicherten TMDB-Referenzen (Zeilen mit `source='tmdb'` in `face_references`) samt ihrer verwalteten Dateien und antwortet mit 200 `{"deleted": n}`. Danach werden alle Gesichtsfenster – auch vorgemerkte und laufende – verworfen und Ansichten invalidiert. Operator-, Jellyfin- und Altbestandsreferenzen bleiben unberührt. Im Dashboard entspricht dem der Knopf **Alle TMDB-Referenzen löschen** im Bereich **Gesichtsreferenzen**. Er ist unabhängig von der TMDB-Freigabe nutzbar (nur eine Titelauswahl ist nötig), fragt nach und lädt danach Liste und Statistik neu. Nach einem Entzug von `SMARTXRAY_TMDB_FACE_REFERENCES` sind TMDB-Referenzen nicht mehr nutzbar und erscheinen nicht mehr in `references[]`; ein Einzel-Löschen im Dashboard ist dann nicht möglich, der Batch-Knopf, diese Route oder SQL bei gestopptem Dienst schon.
 
 ## TMDB-Anzeige (optional)
 
-Ist `tmdb` aktiviert und serverseitig ein gültiger Schlüssel vorhanden, kann die Anzeige um Besetzungsangaben und Porträts aus TMDB ergänzt werden. Die Funktion ist standardmäßig aus, dient ausschließlich der Anzeige und liefert keine Szenenzeiten, Sprachrollen oder Gesichtsreferenzen. TMDB-Daten werden nicht in `media.credits` oder `Media.Cast` geschrieben und nicht für die Gesichtserkennung verwendet. Einzelheiten und die Pflichten aus den TMDB-API-Bedingungen stehen in [TMDB.md](TMDB.md).
+Ist `tmdb` aktiviert und serverseitig ein gültiger Schlüssel vorhanden, kann die Anzeige um Besetzungsangaben und Porträts aus TMDB ergänzt werden. Die Anzeige-Funktion ist standardmäßig aus und dient ausschließlich der Anzeige; sie liefert keine Szenenzeiten oder Sprachrollen. TMDB-Anzeigedaten werden nicht in `media.credits` oder `Media.Cast` geschrieben. Die optionale TMDB-**Gesichtsreferenzquelle** ist davon getrennt und benötigt zusätzlich `faceTmdbReferences`, die Umgebungs-Selbstauskunft `SMARTXRAY_TMDB_FACE_REFERENCES=1` sowie eine ausdrückliche schriftliche TMDB-Freigabe; siehe [Gesichtsreferenzen](#gesichtsreferenzen-ab-0400) und [TMDB.md](TMDB.md). Anzeige-Porträts und der Anzeige-Cache werden nie als Gesichtsreferenz verwendet. TMDB-Zusatzpersonen aus dem Anzeige-Cache werden nur bei vollständiger TMDB-Referenzfreigabe zu Gesichtskandidaten; ohne Freigabe bleiben sie reine Anzeige. Einzelheiten und die Pflichten aus den TMDB-API-Bedingungen stehen in [TMDB.md](TMDB.md).
 
 Zusätzliche Einträge erscheinen in der allgemeinen Besetzung, wenn an der angefragten Position kein Szeneneintrag aktiv ist. Sie haben einen Schlüssel `tm-<tmdbPersonId>-<roleHash>`, `imageId: null`, `characterImageId: "tmdb"`, keine Stimmen und keine Auftrittszeiten. Pro TMDB-Person gibt es höchstens einen Eintrag, insgesamt höchstens 100. Lokale Jellyfin-Credits und Zeitachsen-Credits haben Vorrang; ein bereits vorhandener Name wird nicht um ein TMDB-Porträt ergänzt. Bei aktiven Szeneneinträgen enthält die Antwort wie bisher nur die Szenenmitglieder.
 
 `tmdb` ist `true`, wenn die aktuell gelieferte Eintragsliste mindestens einen TMDB-Zusatzeintrag enthält; sonst `false`. Die Spieler-Anzeige verwendet dieses Feld für den Attributionshinweis. Ein Zusatzeintrag wird über `GET /SmartXRay/Items/{itemId}/Characters/{key}/Image` bebildert. Die Route prüft Anmeldung und Zugriff auf die Fassung und lädt ein fehlendes TMDB-Porträt erst bei Bedarf serverseitig herunter. Der Client erhält keine TMDB-Bild-URL. Bei fehlendem Bild oder Fehler antwortet die Route mit 404. Für lokale Einträge bleibt es beim bisherigen Verhalten.
 
-TMDB nutzt die vorhandenen Hintergrundjobs und hat keine eigene Warteschlange und keinen Bibliotheksscan. Ein Abruf wird für Filme und Episoden ausgelöst, wenn ein normaler Job für einen geöffneten oder gespielten Titel läuft. Die Schlüssel werden nie über Einstellungen, API-Antworten oder Logs ausgegeben. Das Aktivieren oder Speichern der Einstellungen setzt eine bestehende 401/403-Sperre zurück und invalidiert die Ansichten. Zwischengespeicherte TMDB-Daten werden nach 180 Tagen nicht mehr verwendet und bei der nächsten Bereinigung entfernt. [Cache und Fehlerbehandlung](TMDB.md#cache-fristen-und-bereinigung)
+TMDB nutzt die vorhandenen Hintergrundjobs und hat keine eigene Warteschlange und keinen Bibliotheksscan. Ein Abruf wird für Filme und Episoden ausgelöst, wenn ein normaler Job für einen geöffneten oder gespielten Titel läuft. Die Schlüssel werden nie über Einstellungen, API-Antworten oder Logs ausgegeben. Das Aktivieren oder Speichern der Einstellungen setzt eine bestehende 401/403-Sperre zurück und invalidiert die Ansichten. Zwischengespeicherte TMDB-Anzeigedaten werden nach 180 Tagen nicht mehr verwendet und bei der nächsten Bereinigung entfernt. Eine 401/403-Sperre der Schlüsselquelle (24 Stunden) teilen sich Anzeige und der optionale Referenzabruf. Der Referenzabruf nutzt aus `tmdb_cache` nur die gemeinsame `__auth__`-Sperrzeile; Anzeige-Credits und Anzeige-Porträtstatus werden von ihm nicht gelesen oder verändert. [Cache und Fehlerbehandlung](TMDB.md#cache-fristen-und-bereinigung)
 
 ## Import und Korrekturen
 
@@ -101,11 +202,13 @@ Leerer Name entfernt die betreffende manuelle Angabe. Bei der Originalstimme gib
 
 ## Administration
 
-`GET /SmartXRay/Admin` liefert `settings`, `libraries` als Liste von `id` und `name`, `stats` und `tmdb` als Objekt mit `ready` und `keySource`. `hits` und `misses` zählen Zugriffe auf bereits aufbereitete Ansichten seit Serverstart. `titles`, `withScenes`, `missing` und `pending` zählen erfasste Fassungen, Fassungen mit gespeicherten Auftritten oder gespeicherten Gesichtsergebnissen, die Differenz und offene Arbeiten. `pending` ist die Summe aus offenen normalen Aufträgen und vorgemerkten Gesichtsfenstern. `bytes` enthält SQLite samt Journaldateien. `workingSetMb` und `cpuSeconds` betreffen den gesamten Jellyfin-Prozess ohne FFmpeg- und Worker-Kindprozesse. `activeStreams` zählt aktive, nicht pausierte Sitzungen. `remoteReady` prüft nur das Vorhandensein einer syntaktisch zulässigen URL und eines Tokens.
+`GET /SmartXRay/Admin` liefert `settings`, `libraries` als Liste von `id` und `name`, `stats`, `tmdb` als Objekt mit `ready` und `keySource` sowie seit 0.4.0.0 `faceReferences`. `hits` und `misses` zählen Zugriffe auf bereits aufbereitete Ansichten seit Serverstart. `titles`, `withScenes`, `missing` und `pending` zählen erfasste Fassungen, Fassungen mit gespeicherten Auftritten oder gespeicherten Gesichtsergebnissen, die Differenz und offene Arbeiten. `pending` ist die Summe aus offenen normalen Aufträgen und vorgemerkten Gesichtsfenstern. `bytes` enthält SQLite samt Journaldateien. `workingSetMb` und `cpuSeconds` betreffen den gesamten Jellyfin-Prozess ohne FFmpeg- und Worker-Kindprozesse. `activeStreams` zählt aktive, nicht pausierte Sitzungen. `remoteReady` prüft nur das Vorhandensein einer syntaktisch zulässigen URL und eines Tokens.
 
 Für die Gesichtserkennung meldet `faceReady`, ob Worker-Skript, Python-Interpreter und beide Modelldateien vorhanden sind. Das ist keine Aussage über eine erfolgreiche Modellinitialisierung oder Inferenz. `faceWindows` zählt abgeschlossene 60-Sekunden-Fenster, `faceMatches` die darin gespeicherten Auftrittsintervalle. Ein geprüftes Fenster ohne Treffer zählt bei `faceWindows`, nicht bei `faceMatches`.
 
 Für TMDB meldet `tmdb.ready`, ob ein formal gültiger Schlüssel vorhanden und aktuell nicht als abgelehnt markiert ist; das ist kein Live-Test. `tmdb.keySource` ist `missing`, `environment`, `jellyfin-plugin` oder `invalid`. Die Statuswerte sind unabhängig von `settings.tmdb`; erst die Aktivierung lässt Abrufe und Anzeige zu. Der Schlüssel wird nicht ausgegeben. [Schlüsselquellen und Status](TMDB.md#schlüsselquellen-und-status)
+
+`faceReferences` hat drei Felder: `tmdbPermitted` (nur die Umgebungs-Selbstauskunft `SMARTXRAY_TMDB_FACE_REFERENCES=1`), `tmdbConfigured` (formal gültiger TMDB-Schlüssel vorhanden) und `maxPerActor` (8). `tmdbPermitted` ist kein Nachweis einer schriftlichen TMDB-Freigabe. Die vollständige Freigabe für TMDB-Referenzen liegt nur vor, wenn zusätzlich `settings.faceTmdbReferences` wahr ist. Siehe [Gesichtsreferenzen](#gesichtsreferenzen-ab-0400).
 
 `POST /SmartXRay/Admin` ersetzt die Einstellungen mit dem vollständigen `settings`-Objekt, ohne äußeren Umschlag. 204 bei Erfolg, 400 bei unzulässigen Werten. Standardwerte
 
@@ -113,6 +216,7 @@ Für TMDB meldet `tmdb.ready`, ob ein formal gültiger Schlüssel vorhanden und 
 {
   "enabled": true, "libraryIds": [], "sidecars": true, "remote": false,
   "tmdb": false, "localAnalysis": false, "faceRecognition": false, "faceFfmpeg": false,
+  "faceJellyfinReferences": true, "faceTmdbReferences": false,
   "faceThreshold": 0.55, "faceRamMb": 512,
   "cpuThreads": 1, "ramMb": 256, "hardware": false,
   "gpuIndex": 0, "dutyPercent": 60, "throttle": true,
@@ -122,6 +226,8 @@ Für TMDB meldet `tmdb.ready`, ob ein formal gültiger Schlüssel vorhanden und 
 
 Eine leere Liste aktiviert alle Bibliotheken. Sonst nur GUIDs der gewählten Bibliotheken senden. Grenzen sind 1–8 Threads, 64–2.048 MiB, GPU-Index 0–7, 10–100 % aktive FFmpeg-Zeit, Zuverlässigkeit 0,50–1,00, 1–60 zentrale Anfragen pro Minute, eine Gesichtsschwelle von 0,50–0,85 und 256–2.048 MiB für den Gesichts-Worker. `faceRamMb` begrenzt den Python-Worker und den dekodierten Trickplay-Bogen, nicht den gesamten Jellyfin-Prozess. `faceThreshold` ist eine Kosinus-Schwelle und keine Prozentangabe zur Erkennungssicherheit.
 
-Die lokale Gesichtserkennung ist standardmäßig aus. `faceRecognition=false` entfernt vorgemerkte Gesichtsfenster und blendet gespeicherte Schätzungen aus Medienantworten aus; abgeschlossene Fenster bleiben gespeichert und können nach erneutem Aktivieren wieder erscheinen. `faceFfmpeg` wird nur wirksam, wenn die Gesichtserkennung aktiv ist. `tmdb=false` stoppt neue TMDB-Abrufe und blendet gespeicherte TMDB-Zusatzeinträge aus; die Daten bleiben bis zur Bereinigung im Cache. Jedes Speichern der Einstellungen setzt eine TMDB-401/403-Sperre zurück und invalidiert die aufbereiteten Ansichten. Das Abschalten einer Quelle stoppt neue Abrufe. Bereits lokal gespeicherte Zuordnungen bleiben nutzbar.
+Die lokale Gesichtserkennung ist standardmäßig aus. `faceRecognition=false` entfernt **alle** Gesichtsfenster (auch abgeschlossene) und liefert keine gespeicherten Schätzungen mehr aus; nach erneutem Aktivieren müssen Fenster neu geprüft werden. Referenzen bleiben erhalten. `faceFfmpeg` wird nur wirksam, wenn die Gesichtserkennung aktiv ist. `tmdb=false` stoppt neue TMDB-Anzeigeabrufe und blendet gespeicherte TMDB-Zusatzeinträge aus; die Daten bleiben bis zur Bereinigung im Cache.
+
+`faceJellyfinReferences` (Standard `true`) und `faceTmdbReferences` (Standard `false`) steuern die Referenzquellen für den Gesichtsabgleich. `faceJellyfinReferences=false` macht Jellyfin- und Altbestandsreferenzen für den Abgleich wirkungslos; bereits gespeicherte Kopien bleiben liegen. `faceTmdbReferences=true` bleibt ohne `SMARTXRAY_TMDB_FACE_REFERENCES=1` und ohne Schlüssel wirkungslos; ohne vollständige Freigabe werden weder TMDB-Referenzbilder geladen noch TMDB-Zusatzpersonen zu Gesichtskandidaten. Änderungen an `faceRecognition`, `faceFfmpeg`, `faceThreshold`, `faceJellyfinReferences` oder `faceTmdbReferences` verwerfen **alle** Gesichtsfenster – auch vorgemerkte und laufende – und invalidieren Ansichten, damit widerrufene oder geänderte Referenzen keine alten positiven Schätzungen stehen lassen. Jedes Speichern der Einstellungen setzt eine TMDB-401/403-Sperre zurück und invalidiert die aufbereiteten Ansichten. Das Abschalten einer Quelle stoppt neue Abrufe. Bereits lokal gespeicherte Zuordnungen (Zeitachsen, Stimmenkorrekturen) bleiben nutzbar.
 
 Die separate [Katalog-API](Dienst.md) hat eigene individuelle Tokens und keinen Zugriff auf Jellyfin. Ein Katalog-Token kann keinen dieser Plugin-Endpunkte authentifizieren.
