@@ -1,3 +1,5 @@
+<img src="icon.png" alt="Smart X-Ray" width="120">
+
 # Smart X-Ray 0.2.0
 
 Zeigt, welche Schauspieler in der aktuellen Szene zu sehen sind – für Filme und Serienfolgen in Jellyfin. Die Zuordnung läuft lokal auf dem eigenen Server.

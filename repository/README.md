@@ -22,7 +22,7 @@ Hinweis: In Jellyfin 12.4 kann es nötig sein, den Server nach dem Hinzufügen o
 - `SmartXRay-0.2.0.0.zip` – installierbares Plugin-Paket mit DLL, `meta.json`, Icon, Webplayer-Skript, Doku und Python-Worker. Die DLL liegt für den Jellyfin-Installer direkt an der Archivwurzel.
 - `SHA256SUMS` – zusätzliche SHA-256-Prüfsummen für die hier liegenden Dateien.
 
-Das Plugin-Icon liegt im Repository-Stamm unter `logo.png`, wird im GitHub-README angezeigt, im Jellyfin-Paket mitgeliefert und im Manifest als `imageUrl` referenziert.
+Die Bildmarke liegt im Repository-Stamm in zwei Fassungen: `icon.png` (quadratisch, 1024 × 1024) wird im GitHub-README angezeigt, `logo.png` (16:9, 1024 × 576) ist die Jellyfin-Bitmap im Paket und in `imageUrl`. Beide zeigen dasselbe Motiv; die 16:9-Fassung berücksichtigt den Zuschnitt, mit dem Jellyfin Plugin-Bilder darstellt.
 
 Die Gesichtserkennung ist optional. Das Plugin-Paket enthält den Worker und die Einrichtungsskripte, aber keine Python-Umgebung und keine Modelle. Die Einrichtung steht in `docs/Gesichter.md` im installierten Plugin-Ordner bzw. im Quellordner des Repositorys.
 

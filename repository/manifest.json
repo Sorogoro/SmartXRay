@@ -13,7 +13,7 @@
         "changelog": "Erste Repository-Version: lokale Gesichtserkennung für Filme und Serienfolgen ohne Szenendaten, Trickplay-Vorrang, optionaler FFmpeg-Fallback, On-Demand-Analyse und Rechteprüfung.",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.2.0.0.zip",
-        "checksum": "ac20ed510adcdca4b95b164f65105dca",
+        "checksum": "00ea564432e8075b2bc0d33882ef2073",
         "timestamp": "2026-12-28T00:00:00Z"
       }
     ]
