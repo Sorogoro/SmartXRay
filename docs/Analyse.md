@@ -61,4 +61,4 @@ X_RAY_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg \
 
 Der optionale FFmpeg-Test erzeugt selbst 40 Sekunden geometrische Muster, eine zweite Fassung mit drei Sekunden Vorspann und verdoppelter Auflösung sowie ein JPEG-Raster. Er prüft, dass die 20. Sekunde auf Sekunde 23 fällt, auch mit einer unlesbaren Videodatei und nutzbaren Trickplay-Bildern. Die Jellyfin-Manager sind im Test simuliert. Weitere Prüfungen betreffen Mehrdeutigkeit, Unterbrechung, Zeitfenster und Schnittwechsel. Die Prüfung deckt keine echte GPU oder Filmgenauigkeit ab.
 
-Die Abnahme der Gesichtserkennung mit lokalen Testmedien, Porträts und Modellen ist in [Gesichter.md](Gesichter.md) und in der [README](../README.md) beschrieben.
+Die Abnahme der Gesichtserkennung mit lokalen Testmedien, Porträts und Modellen ist in [Gesichter.md](Gesichter.md) beschrieben.
