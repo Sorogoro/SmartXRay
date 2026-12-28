@@ -1900,6 +1900,15 @@ test('A host tablist inside the player receives a real scene tab and tabpanel, a
     assert.equal(calls[0], '/media/SmartXRay/Items/' + item + '?positionMs=0');
     assert.match(hostPanel.textContent, /Anna/);
     assert.equal(hostPanel.querySelectorAll('.sxr-card').length, 1);
+    // Wheel input over the host panel must not reach Jellyfin's document-level volume handler.
+    let hostVolumeSteps = 0;
+    const hostWheel = () => { hostVolumeSteps += 1; };
+    document.addEventListener('wheel', hostWheel, { passive: true });
+    const hostWheelEvent = new window.WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+    hostPanel.dispatchEvent(hostWheelEvent);
+    document.removeEventListener('wheel', hostWheel);
+    assert.equal(hostVolumeSteps, 0, 'wheel over the host-panel view must not reach the player volume handler');
+    assert.equal(hostWheelEvent.defaultPrevented, false, 'wheel over the host panel keeps native scrolling');
     // Clicking a host tab deactivates the scene tab and lets the host again own its panels.
     document.getElementById('host-chapters').click();
     assert.equal(sceneTab.getAttribute('aria-selected'), 'false');
@@ -2000,6 +2009,45 @@ test('Scene cards form a horizontal scroll-snap row with wheel/keyboard scrollin
     assert.equal(moves.length, 2);
     assert.ok(moves[1].left < 0);
     assert.equal(moves[1].behavior, 'auto', 'prefers-reduced-motion disables smooth scrolling in the keyboard path too');
+});
+
+test('Wheel gestures over the X-Ray lists scroll them without reaching the player volume handler', async t => {
+    const { window, document, panel, button, api } = player(t);
+    const entries = Array.from({ length: 12 }, (_, i) => ({ name: 'Person ' + i, role: 'Rolle ' + i }));
+    api.result = scenePayload({ entries });
+    // Jellyfin Web registers a document-level wheel listener that changes the player volume.
+    let playerVolumeSteps = 0;
+    document.addEventListener('wheel', () => { playerVolumeSteps += 1; }, { passive: true });
+    const wheelOn = target => {
+        const event = new window.WheelEvent('wheel', { deltaY: 120, deltaX: 0, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    };
+    button.click();
+    await flush();
+    const panelList = panel.querySelector('.sxr-list');
+    assert.ok(panelList, 'the pinned X-Ray panel contains its list');
+    assert.equal(panelList.querySelectorAll('li').length, 12);
+    let event = wheelOn(panelList.querySelector('li'));
+    assert.equal(event.defaultPrevented, false, 'wheel over the X-Ray list keeps native list scrolling');
+    assert.equal(playerVolumeSteps, 0, 'wheel over the pinned X-Ray list must not reach the player volume handler');
+    // The X-Ray list in the player sheet is contained as well, as is the rest of the sheet surface.
+    openScene(document);
+    await flush();
+    document.getElementById('sxr-tab-xray').click();
+    await flush();
+    const sheetList = document.querySelector('#sxr-tabpanel-xray .sxr-list');
+    assert.ok(sheetList, 'the sheet X-Ray tab contains its list');
+    assert.equal(sheetList.querySelectorAll('li').length, 12);
+    event = wheelOn(sheetList);
+    assert.equal(event.defaultPrevented, false, 'wheel over the sheet X-Ray list keeps native list scrolling');
+    assert.equal(playerVolumeSteps, 0, 'wheel over the sheet X-Ray list must not reach the player volume handler');
+    wheelOn(document.querySelector('#sxr-sheet .sxr-sheet-head'));
+    assert.equal(playerVolumeSteps, 0, 'wheel over the sheet surface must not reach the player volume handler');
+    document.getElementById('sxr-tab-scene').click();
+    await flush();
+    wheelOn(document.querySelector('#sxr-tabpanel-scene .sxr-card'));
+    assert.equal(playerVolumeSteps, 0, 'wheel over the scene card row must not reach the player volume handler');
 });
 
 test('Cards fall back to the legacy single-voice fields and never guess a dub without a reported language', async t => {

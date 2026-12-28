@@ -23,6 +23,8 @@ var package = new Dictionary<string,string> {
     [dest+"docs/Änderungsbericht-0.5.1.0.en.md"]="docs/Änderungsbericht-0.5.1.0.en.md",
     [dest+"docs/Änderungsbericht-0.5.2.0.md"]="docs/Änderungsbericht-0.5.2.0.md",
     [dest+"docs/Änderungsbericht-0.5.2.0.en.md"]="docs/Änderungsbericht-0.5.2.0.en.md",
+    [dest+"docs/Änderungsbericht-0.5.3.0.md"]="docs/Änderungsbericht-0.5.3.0.md",
+    [dest+"docs/Änderungsbericht-0.5.3.0.en.md"]="docs/Änderungsbericht-0.5.3.0.en.md",
     [dest+"docs/Szenen.md"]="docs/Szenen.md",[dest+"docs/Szenen.en.md"]="docs/Szenen.en.md",
     [dest+"face-worker/worker.py"]="face-worker/worker.py",
     [dest+"face-worker/requirements.txt"]="face-worker/requirements.txt",

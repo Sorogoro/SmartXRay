@@ -6,7 +6,7 @@
 
 Smart X-Ray is an independent, early-stage Jellyfin plugin that shows cast, roles and documented voices for the current scene. It works on demand, without a library-wide scan.
 
-> **Release status.** **0.5.2.0** is released on `main`, tagged `v0.5.2.0`, and available through the plugin repository. The package includes the in-scene player tab, extended character/voice model, and masked-character and twin handling. Version 0.5.2.0 anchors the scene sheet at the lower left and gives the sheet, cards, and X-Ray panel a translucent glass look. See the [0.5.2.0 change report](docs/Änderungsbericht-0.5.2.0.en.md) and the [in-scene, character and voice guide](docs/Szenen.en.md).
+> **Release status.** **0.5.3.0** is released on `main`, tagged `v0.5.3.0`, and available through the plugin repository. The package includes the in-scene player tab, extended character/voice model, and masked-character and twin handling. Version 0.5.2.0 anchors the scene sheet at the lower left and gives the sheet, cards, and X-Ray panel a translucent glass look; 0.5.3.0 fixes wheel scrolling in the X-Ray lists changing the video volume. See the [0.5.3.0 change report](docs/Änderungsbericht-0.5.3.0.en.md) and the [in-scene, character and voice guide](docs/Szenen.en.md).
 
 ## Features
 
@@ -15,6 +15,7 @@ Smart X-Ray is an independent, early-stage Jellyfin plugin that shows cast, role
 - **X-Ray panel.** Cast, roles, and documented voices for the active audio track; no voice recognition.
 - **In-scene tab (0.5.0.0).** A native-player-styled sheet adds an **In dieser Szene** (English: *In scene*) tab with horizontal performer cards and an X-Ray list alongside it. The existing hover and pin panel remains available. Only the HTML5 player in Jellyfin Web 12.4 is integrated and tested.
 - **Compact, translucent display (0.5.2.0).** The scene sheet sits at the lower left above the controls, is 30 rem wide, and is at most 40 vh high; its cards are down to 4.9–5.9 rem. Sheet, cards, and X-Ray panel use a transparent glass look with blur instead of solid dark surfaces; the mandatory text stays expandable and is permanently visible in the administration.
+- **Scroll without volume changes (0.5.3.0).** Mouse-wheel events over the X-Ray list, the scene sheet, the hover panel, and the host panel stay within the overlay. The lists keep scrolling natively; the video volume no longer changes.
 - **Character-aware cast (0.5.0.0).** Character IDs, aliases, multiple roles per performer, multiple performers per role and explicit twin groups. Masked/costumed assignments are marked as estimates unless explicitly confirmed.
 - **More voice data (0.5.0.0).** Several original and dub voices per role and language are displayed, following the active audio track. Missing speakers remain empty; no voice is guessed or fetched automatically.
 - **Optional metadata.** TMDB adds missing cast, roles, and portraits for display only.
@@ -27,7 +28,7 @@ The plugin provides a server API and a Jellyfin Web player script (`src/Web/play
 
 | App | Status | Notes |
 | --- | --- | --- |
-| Jellyfin Web 12.4 | Supported, tested | Needs `player.js`; hover opens the panel, click pins it. Version 0.5.0.0 adds the OSD button and player sheet with capsule tabs; 0.5.1.0 compacts the sheet and panel; 0.5.2.0 anchors the sheet at the lower left and makes the sheet and panel translucent. The stock 12.4 player has no Info/Chapters/Queue tab bar. |
+| Jellyfin Web 12.4 | Supported, tested | Needs `player.js`; hover opens the panel, click pins it. Version 0.5.0.0 adds the OSD button and player sheet with capsule tabs; 0.5.1.0 compacts the sheet and panel; 0.5.2.0 anchors the sheet at the lower left and makes the sheet and panel translucent; 0.5.3.0 contains wheel events so list scrolling does not change the volume. The stock 12.4 player has no Info/Chapters/Queue tab bar. |
 | Jellyfin Android | Untested; not integrated | Native ExoPlayer is the default; “Web player” mode with the HTML5 player is only an option. Native and external players get no X-Ray overlay and would need app code. |
 | Swiftfin | Not integrated | Its SwiftUI player already has **Info / Chapters / Queue** supplement tabs. An additional “In scene” tab would be a Swiftfin app change (PR/fork), not a server-plugin injection. Untested. |
 | Streamyfin | Not integrated | Its React Native player uses separate overlays/sheets, not that tab bar. Needs its own app implementation. |
@@ -39,7 +40,7 @@ Only Jellyfin Web 12.4 is tested. The Info/Chapters/Queue triad is verified only
 
 ## Installation
 
-Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current published package: **0.5.2.0**; see the [0.5.2.0 change report](docs/Änderungsbericht-0.5.2.0.en.md). **0.5.1.0, 0.5.0.0, 0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain available as history.**
+Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; Jellyfin 10.11 is not supported. Current published package: **0.5.3.0**; see the [0.5.3.0 change report](docs/Änderungsbericht-0.5.3.0.en.md). **0.5.2.0, 0.5.1.0, 0.5.0.0, 0.4.1.0, 0.4.0.0, 0.3.0.0, and 0.2.0.0 remain available as history.**
 
 1. In the Jellyfin dashboard, open **Plugins → Repositories**, add this URL, and save:
 
@@ -47,7 +48,7 @@ Jellyfin Server **12.4.0** with .NET 10 and Jellyfin Web **12.4** are required; 
    https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/manifest.json
    ```
 
-2. Open the plugin catalog, install **Smart X-Ray 0.5.2.0** (or the newest version offered by the repository), and restart Jellyfin. Restart after adding the repository if it does not appear.
+2. Open the plugin catalog, install **Smart X-Ray 0.5.3.0** (or the newest version offered by the repository), and restart Jellyfin. Restart after adding the repository if it does not appear.
 3. Open **Plugins → Smart X-Ray**, review the libraries (all included by default), enable features, and save. External retrieval, local image analysis, face matching, and TMDB start off.
 4. Add the panel to Jellyfin Web: copy `src/Web/player.js` from the installed plugin directory to the Jellyfin Web directory as `smart-xray.js` and include `<script defer src="smart-xray.js"></script>` before `</body>`, or load it through the separate JavaScript Injector. The plugin does not modify Jellyfin Web files.
 5. Optional face recognition needs a separately installed Python environment and models; the package contains the worker scripts, but no Python environment or models. See [face recognition](docs/Gesichter.en.md).
@@ -81,7 +82,7 @@ Every guide has a language switch at the top.
 | Setup | [Manual installation](INSTALL.en.md) · [Ubuntu/Debian installer](deploy/README.en.md) · [Plugin repository](repository/README.en.md) |
 | Clients and use | [In-scene tab, characters and voices](docs/Szenen.en.md) · [Web player and clients](docs/Web.en.md) · [Face recognition](docs/Gesichter.en.md) · [TMDB](docs/TMDB.en.md) · [Alternate cuts](docs/Analyse.en.md) · [Scene catalog](docs/Dienst.en.md) |
 | Reference | [API](docs/API.en.md) · [Architecture](docs/Architektur.en.md) · [Benchmarks](docs/Benchmarks.en.md) · [Comparison](docs/Vergleich.en.md) |
-| Project | [Source analysis](docs/Bestand.en.md) · [0.5.2.0 change report](docs/Änderungsbericht-0.5.2.0.en.md) · [0.5.1.0 change report](docs/Änderungsbericht-0.5.1.0.en.md) · [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md) · [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
+| Project | [Source analysis](docs/Bestand.en.md) · [0.5.3.0 change report](docs/Änderungsbericht-0.5.3.0.en.md) · [0.5.2.0 change report](docs/Änderungsbericht-0.5.2.0.en.md) · [0.5.1.0 change report](docs/Änderungsbericht-0.5.1.0.en.md) · [0.5.0.0 change report](docs/Änderungsbericht-0.5.0.0.en.md) · [0.4.1.0 change report](docs/Änderungsbericht-0.4.1.0.en.md) · [0.4.0.0 change report](docs/Änderungsbericht-0.4.0.0.en.md) · [Installer tests](tests/installer/README.en.md) |
 
 ## License and credits
 

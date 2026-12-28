@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/logo.png",
     "versions": [
       {
+        "version": "0.5.3.0",
+        "changelog": "Bugfix Mausrad: Scrollen in der X-Ray-Liste (Hover-Panel, Sheet und Host-Panel) änderte bisher zusätzlich die Videolautstärke. Ursache: Jellyfin Web 12.4 nutzt einen dokumentweiten Wheel-Listener für volumeUp/volumeDown; Smart X-Ray stoppte die Weitergabe nicht. Fix: passive Wheel-Listener auf #sxr-panel, #sxr-sheet und .sxr-host-panel mit stopPropagation; natives Listen-Scrollen bleibt erhalten, die Kartenreihe scrollt weiter horizontal. Keine Änderung an Szenen-, Gesichts-, TMDB-Logik oder Layout. Tests: 46/46 DOM (neuer Wheel-Test), 123/123 .NET mit optionalen Fixtures, 14/14 Python-Offline, 8/8 Installer ohne echtes Jellyfin; Fix im JS-Injector hinterlegt.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/Sorogoro/SmartXRay/main/repository/SmartXRay-0.5.3.0.zip",
+        "checksum": "3a6647708f4645f3a03a9384d184f1bd",
+        "timestamp": "2026-12-28T21:12:49Z"
+      },
+      {
         "version": "0.5.2.0",
         "changelog": "Neue Player-Optik: Szenen-Sheet links unten über der Steuerleiste, maximal 30 rem breit und 40 vh hoch; Karten 4,9–5,9 rem, Basis-Schrift .82 rem; auf schmalen Anzeigen weiterhin unteres Blatt. Sheet, Karten und X-Ray-Panel jetzt durchscheinend (Glasoptik mit Blur), Karten ohne eigenen Kasten; Hover und aufgeklappte Karten nur mit dezenter heller Fläche. Tabs und Schließen bleiben mindestens 44 px hoch. Keine Änderung an Szenen-, Gesichts-, TMDB-Logik oder API; TMDB-Attribution bleibt erhalten. Tests: 123/123 .NET mit optionalen Fixtures, 45/45 DOM, 14/14 Python-Offline, 8/8 Installer ohne echtes Jellyfin; Browser-Vorschau mit echtem CSS. Ein erneuter Katalog-Installationslauf mit Serverneustart ist nicht dokumentiert.",
         "targetAbi": "12.4.0.0",

@@ -534,6 +534,13 @@
         list.scrollLeft += event.deltaY;
     }
 
+    // Jellyfin Web adjusts the player volume from a document-level wheel listener. Wheel input
+    // over our overlays belongs to those surfaces and must never reach that handler. The
+    // listener is passive, so native scrolling of the X-Ray lists stays untouched.
+    function containWheel(event) {
+        event.stopPropagation();
+    }
+
     function onCardsKeydown(event) {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -1200,6 +1207,7 @@
         hostPanel.setAttribute('role', 'tabpanel');
         hostPanel.setAttribute('aria-labelledby', 'sxr-host-tab');
         hostPanel.hidden = true;
+        hostPanel.addEventListener('wheel', containWheel, { passive: true });
         const existing = Array.from(host.querySelectorAll('[role="tab"]')).filter(t => t !== tab);
         let lastPanel = null;
         for (const t of existing) {
@@ -1350,6 +1358,8 @@
     close.addEventListener('click', dismiss);
     for (const name of ['pointerdown', 'click', 'dblclick']) panel.addEventListener(name, e => e.stopPropagation());
     for (const name of ['pointerdown', 'click', 'dblclick']) sheet.addEventListener(name, e => e.stopPropagation());
+    panel.addEventListener('wheel', containWheel, { passive: true });
+    sheet.addEventListener('wheel', containWheel, { passive: true });
     // Keys used inside the sheet belong to its controls and must not trigger player shortcuts.
     sheet.addEventListener('keydown', event => event.stopPropagation());
 
